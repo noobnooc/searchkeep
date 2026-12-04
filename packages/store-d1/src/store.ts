@@ -31,6 +31,7 @@ import {
   type AppVitalsRow,
   type AppVitalsWrite,
   type AppearanceInput,
+  type BrandedInput,
   type BreakdownInput,
   type CrawlerKind,
   type CrawlIssueInput,
@@ -114,7 +115,7 @@ function allow<T extends string>(values: readonly string[], allowed: readonly T[
   for (const v of values) if (!(allowed as readonly string[]).includes(v)) throw new Error(`Unknown ${what} "${String(v).slice(0, 40)}"`);
   return values as T[];
 }
-const PERF_DIMS = ['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance'] as const;
+const PERF_DIMS = ['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance', 'branded'] as const;
 const PERF_ORDER = ['clicks', 'impressions', 'ctr', 'position', 'date'] as const;
 const CRAWLER_GROUPS = ['crawler', 'operator', 'purpose', 'path', 'status', 'date'] as const;
 const APP_DIMS = ['date', 'week', 'month', 'store', 'territory', 'source'] as const;
@@ -446,6 +447,32 @@ export class D1Store implements Store {
                OR search_appearances.position_sum IS NOT excluded.position_sum`,
           )
           .bind(siteId, source, JSON.stringify(group)),
+      ),
+    );
+  }
+
+  async writeSearchBranded(siteId: string, rows: BrandedInput[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const items = rows.map((r) => ({
+      d: r.date,
+      b: r.branded,
+      c: r.clicks,
+      i: r.impressions,
+      ps: r.position != null && Number.isFinite(r.position) && r.position > 0 ? round6(r.position * r.impressions) : null,
+    }));
+    return this.batch(
+      chunks(items).map((group) =>
+        this.db
+          .prepare(
+            `INSERT INTO search_branded (site_id, source, date, branded, clicks, impressions, position_sum)
+             SELECT ?1, 'gsc', j.value->>'d', j.value->>'b', j.value->>'c', j.value->>'i', j.value->>'ps'
+             FROM json_each(?2) j WHERE true
+             ON CONFLICT (site_id, source, date, branded) DO UPDATE SET
+               clicks = excluded.clicks, impressions = excluded.impressions, position_sum = excluded.position_sum
+             WHERE search_branded.clicks != excluded.clicks OR search_branded.impressions != excluded.impressions
+               OR search_branded.position_sum IS NOT excluded.position_sum`,
+          )
+          .bind(siteId, JSON.stringify(group)),
       ),
     );
   }
@@ -980,11 +1007,14 @@ export class D1Store implements Store {
     if (q.orderBy !== undefined) allow([q.orderBy], PERF_ORDER, 'orderBy');
     const breakdown = dims.includes('country') || dims.includes('device') || Boolean(f.country) || Boolean(f.device);
     const appearance = dims.includes('appearance') || Boolean(f.appearance);
+    const branded = dims.includes('branded') || Boolean(f.branded);
     const brand = f.brand ?? 'all';
     const hasQuery = dims.includes('query') || Boolean(f.queryContains) || brand !== 'all';
     const hasPage = dims.includes('page') || Boolean(f.pageContains);
     if (appearance && (breakdown || hasQuery || hasPage))
       throw new Error('appearance cannot be combined with query, page, country or device');
+    if (branded && (appearance || breakdown || hasQuery || hasPage))
+      throw new Error('branded cannot be combined with query, page, country, device or appearance');
     if (breakdown && hasQuery && hasPage) throw new Error('country/device can be combined with query or page, not both');
 
     const binds: Bind[] = [q.siteId, storedSource(q.source, q.searchType), q.range.start, q.range.end];
@@ -992,8 +1022,10 @@ export class D1Store implements Store {
     const joins: string[] = [];
     let table: string;
     // Bing reports no position for site totals: they take the impression-weighted position of its query rows.
-    const bingTotals = q.source === 'bing' && !breakdown && !appearance && !hasQuery && !hasPage;
-    if (appearance) {
+    const bingTotals = q.source === 'bing' && !breakdown && !appearance && !branded && !hasQuery && !hasPage;
+    if (branded) {
+      table = 'search_branded';
+    } else if (appearance) {
       table = 'search_appearances';
     } else if (breakdown && (hasQuery || hasPage)) {
       table = 'search_segments';
@@ -1028,6 +1060,7 @@ export class D1Store implements Store {
     if (f.country) where.push(`f.country = ${arg(f.country.toLowerCase())}`);
     if (f.device) where.push(`f.device = ${arg(f.device.toUpperCase())}`);
     if (f.appearance) where.push(`f.appearance = ${arg(f.appearance)}`);
+    if (f.branded) where.push(`f.branded = ${arg(f.branded)}`);
     const clicks = bingTotals ? "CASE WHEN f.kind = 'total' THEN f.clicks END" : 'f.clicks';
     const impressions = bingTotals ? "CASE WHEN f.kind = 'total' THEN f.impressions END" : 'f.impressions';
     const positionSum = bingTotals ? "CASE WHEN f.kind = 'query' THEN f.position_sum END" : 'f.position_sum';
@@ -1046,6 +1079,7 @@ export class D1Store implements Store {
       country: 'f.country',
       device: 'f.device',
       appearance: 'f.appearance',
+      branded: 'f.branded',
     };
     for (const d of dims) {
       select.push(`${dimExpr[d]} AS ${d}`);

@@ -7,7 +7,7 @@
 export type Source = 'gsc' | 'bing';
 export type Brand = 'all' | 'brand' | 'non_brand';
 export type ReadinessState = 'no_access' | 'oauth_disabled' | 'policy_too_broad' | 'ready';
-export type Dimension = 'date' | 'week' | 'month' | 'query' | 'page' | 'country' | 'device' | 'appearance';
+export type Dimension = 'date' | 'week' | 'month' | 'query' | 'page' | 'country' | 'device' | 'appearance' | 'branded';
 /** Search Console search types; discover, googleNews and webMultimodal have pages only (no queries or positions). */
 export type SearchType = 'web' | 'image' | 'video' | 'news' | 'discover' | 'googleNews' | 'webMultimodal';
 /** AI crawlers: training, search, user, other. Search engine crawlers: search, media, ads, other. */
@@ -88,6 +88,8 @@ export interface PerformanceRow extends Metrics {
   country?: string;
   device?: string;
   appearance?: string;
+  /** Google's branded classification: BRANDED or NON_BRANDED. */
+  branded?: string;
 }
 
 export interface CrawlerRow {

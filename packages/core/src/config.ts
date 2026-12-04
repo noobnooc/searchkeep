@@ -25,6 +25,8 @@ export interface SearchkeepConfig {
     searchTypes: GscSearchType[];
     /** Sync search appearance (rich results, videos, ...) for web search (GSC_SEARCH_APPEARANCE). */
     searchAppearance: boolean;
+    /** Sync Google's branded / non-branded split of web search (GSC_BRANDED). */
+    branded: boolean;
     /** Sites whose query and page rows are also synced per country and device (GSC_SEGMENT_SITES). */
     segmentSites: 'all' | string[];
     /** URL inspections per site and day for the index coverage snapshot; 0 turns it off (GSC_INSPECTIONS_PER_DAY). */
@@ -314,6 +316,7 @@ export function loadConfig(env: RawEnv): SearchkeepConfig {
       rowsPerDay: int(env, 'GSC_ROWS_PER_DAY', 2500, 100, 100_000),
       searchTypes: searchTypes(str(env, 'GSC_SEARCH_TYPES') ?? (typeof env.GSC_SEARCH_TYPES === 'string' ? '' : null), errors),
       searchAppearance: str(env, 'GSC_SEARCH_APPEARANCE')?.toLowerCase() !== 'false',
+      branded: str(env, 'GSC_BRANDED')?.toLowerCase() !== 'false',
       segmentSites: segmentSites(str(env, 'GSC_SEGMENT_SITES')),
       // The URL Inspection API allows 2,000 calls per property and day; inspect_url uses the same quota.
       inspectionsPerDay: int(env, 'GSC_INSPECTIONS_PER_DAY', 200, 0, 2_000),

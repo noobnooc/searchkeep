@@ -140,6 +140,25 @@ export const searchAppearances = sqliteTable(
 );
 
 /**
+ * Google's branded / non-branded split of GSC web search per day (the Search Analytics
+ * API's `brandedClassification`, `BRANDED` or `NON_BRANDED`). Like search appearance it is
+ * reported on its own. `source` follows `search_facts` (`gsc` = web search).
+ */
+export const searchBranded = sqliteTable(
+  'search_branded',
+  {
+    siteId: text('site_id').notNull(),
+    source: text('source').notNull(),
+    date: text('date').notNull(),
+    branded: text('branded').notNull(),
+    clicks: integer('clicks').notNull(),
+    impressions: integer('impressions').notNull(),
+    positionSum: real('position_sum'),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.source, t.date, t.branded] })],
+);
+
+/**
  * Opt-in (GSC_SEGMENT_SITES) GSC rows of one query or one page split by country
  * and device. `kind` is `query` (item_id = queries.id) or `page` (item_id = pages.id).
  */

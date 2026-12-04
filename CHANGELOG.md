@@ -38,6 +38,14 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- Google's own branded / non-branded split of web search (Search Console's `brandedClassification`,
+  added to the Search Analytics API in November 2026, with data from February 21, 2026). The sync
+  reads it per day (one call per 30 days of history) into a new table, unless `GSC_BRANDED` is
+  `false`. Unlike the `brand` filter (your brand regex), it covers all web search traffic, anonymized
+  queries included. `query_performance` and `/api/performance` group by the new `branded` dimension
+  or filter with `branded: "BRANDED" | "NON_BRANDED"`, combined only with date, week or month; the
+  dashboard's Performance view has a **Branded** breakdown. Search Console provides it only for
+  eligible properties; the others simply have no rows. Nothing to set up.
 - Google Search Console's new `webMultimodal` search type (Google Lens, Circle to Search and image
   uploads, added to the Search Analytics API in November 2026). It is opt-in: add `webMultimodal`
   to `GSC_SEARCH_TYPES` to sync it. Like Discover and Google News it is synced by page only,

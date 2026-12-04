@@ -53,6 +53,7 @@ import type {
   AppVitalsRow,
   AppVitalsWrite,
   AppearanceInput,
+  BrandedInput,
   BreakdownInput,
   CrawlIssueInput,
   CrawlerKind,
@@ -120,6 +121,8 @@ export interface Store {
   writeBreakdowns(siteId: string, source: SearchSource, rows: BreakdownInput[]): Promise<number>;
   /** GSC search appearance per day. */
   writeSearchAppearances(siteId: string, searchType: GscSearchType, rows: AppearanceInput[]): Promise<number>;
+  /** Google's branded / non-branded GSC web search totals per day. */
+  writeSearchBranded(siteId: string, rows: BrandedInput[]): Promise<number>;
   /** GSC web search rows of one query or page per country and device (opt-in). */
   writeSearchSegments(siteId: string, rows: SegmentInput[]): Promise<number>;
   /** `kind` (default `ai`) keeps search engine crawlers apart from AI crawlers. */
