@@ -4,12 +4,17 @@ One-time repository setup and recurring duties for maintainers of `noobnooc/sear
 Maintainers are the owners listed in [`.github/CODEOWNERS`](../.github/CODEOWNERS) and the
 repository admins; initially that is @noobnooc.
 
-The rules these settings enforce are described in [ADR 0007](adr/0007-agent-operations-via-github.md)
-and [AGENTS.md](../AGENTS.md).
+The rules these settings enforce are described in [ADR 0012](adr/0012-autonomous-agent-maintenance.md)
+and [AGENTS.md](../AGENTS.md). The agent works autonomously, merges its own and Dependabot pull
+requests once CI passes, and asks a maintainer only before the dangerous operations listed in
+AGENTS.md under "Operations that need a human".
 
 ## 1. Create the agent's GitHub identity
 
-The maintenance agent must use its own identity, never a maintainer's personal token. Choose one:
+A separate identity for the agent is recommended, because it makes its actions easy to tell apart in
+the history. The agent may also run with a maintainer's own token (as the project's hourly scheduled
+task does); the maintain skill then tells its writing apart by the `agent-state` block. To use a
+separate identity, choose one:
 
 **Option A: GitHub App (recommended).**
 
@@ -37,8 +42,8 @@ The maintenance agent must use its own identity, never a maintainer's personal t
 5. Store the token only in the agent runtime's secret store as `GH_TOKEN`. Rotate it before it
    expires.
 
-Either way the agent identity must **not** be a repository admin, must not be listed in CODEOWNERS
-and must not be on any bypass list. The maintain skill never treats it as a maintainer.
+A separate agent identity must **not** be a repository admin, must not be listed in CODEOWNERS and
+must not be on any bypass list. The maintain skill never treats it as a maintainer.
 
 **Verify:** with the agent's token, `gh api user --jq .login` (PAT) or
 `gh api /repos/noobnooc/searchkeep --jq .permissions` shows write but not admin access, and a test
@@ -51,26 +56,19 @@ Repository → **Settings** → **Rules** → **Rulesets** → **New ruleset** �
 
 - Name `main`, enforcement **Active**, target **Default branch**.
 - **Restrict deletions** and **Block force pushes**.
-- **Require a pull request before merging**:
-  - Required approvals: 1.
-  - **Require review from Code Owners**.
-  - **Dismiss stale pull request approvals when new commits are pushed**.
-  - **Require conversation resolution before merging**.
+- **Require a pull request before merging** (required approvals: 0, so the agent can merge once CI
+  passes; ADR 0012).
 - **Require status checks to pass**: add the checks **`ci`** and **`workers-builds`** (the jobs in
   [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); they appear in the list after the
   workflow has run once). Turn on **Require branches to be up to date before merging**.
 - **Bypass list:** empty, or repository admins only. Never add the agent identity.
 
-GitHub does not let authors approve their own pull requests. With a single maintainer you can either
-add the repository admin role to the bypass list (and use it only for your own PRs) or ask another
-trusted reviewer.
-
 Also under **Settings** → **General**: allow **Squash merging**, turn on **Automatically delete head
 branches**, and under **Settings** → **Code security** enable **Private vulnerability reporting**,
 **Dependabot alerts** and **Dependabot security updates**.
 
-**Verify:** a test PR from the agent shows "Review required" from a code owner and the `ci` and
-`workers-builds` checks as required, and the merge button stays disabled until they pass.
+**Verify:** a test PR shows the `ci` and `workers-builds` checks as required, and the merge button
+stays disabled until they pass.
 
 ## 3. Labels
 
@@ -79,30 +77,29 @@ The label set lives in [`.github/labels.yml`](../.github/labels.yml) and is sync
 the first merge: **Actions** → **Sync labels** → **Run workflow**. The workflow creates and updates
 labels; it never deletes labels that are not in the file.
 
-| Label                         | Meaning                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------ |
-| `type:bug` … `type:security`  | Kind of work. Set during triage.                                               |
-| `priority:p0` … `priority:p3` | p0: broken for users now; p1: next up; p2: normal; p3: nice to have.           |
-| `status:triage`               | New; waiting for triage and a maintainer decision.                             |
-| `status:needs-info`           | Waiting for the reporter.                                                      |
-| `status:agent-ready`          | **Maintainer approval**: an agent may implement this. Only maintainers add it. |
-| `status:agent-in-progress`    | Claimed by an agent run.                                                       |
-| `status:needs-human`          | An agent needs a maintainer decision; answer in the issue.                     |
-| `status:blocked`              | Waiting on something external.                                                 |
-| `agent-proposal`              | Written by an agent; needs maintainer approval like any other issue.           |
-| `out-of-scope`                | Conflicts with the charter; a maintainer decides whether to close it.          |
-| `agent-log`                   | The monthly agent log issues.                                                  |
+| Label                         | Meaning                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `type:bug` … `type:security`  | Kind of work. Set during triage.                                                  |
+| `priority:p0` … `priority:p3` | p0: broken for users now; p1: next up; p2: normal; p3: nice to have.              |
+| `status:triage`               | New; waiting for triage and a maintainer decision.                                |
+| `status:needs-info`           | Waiting for the reporter.                                                         |
+| `status:agent-ready`          | **Maintainer priority**: the agent implements this next. Only maintainers add it. |
+| `status:agent-in-progress`    | Claimed by an agent run.                                                          |
+| `status:needs-human`          | An agent needs a maintainer decision; answer in the issue.                        |
+| `status:blocked`              | Waiting on something external.                                                    |
+| `agent-proposal`              | Written by an agent; the agent may implement it unless it is dangerous.           |
+| `out-of-scope`                | Conflicts with the charter; the agent closes clear conflicts.                     |
+| `agent-log`                   | The monthly agent log issues.                                                     |
 
-**Approving work for the agent:** read the issue, edit it until it is unambiguous, then add
-`status:agent-ready`. The agent checks the issue timeline to confirm a maintainer added the label,
-and ignores the approval if someone else edits the issue body afterwards; re-add the label to
-re-approve.
+**Steering the agent:** the agent picks its own work. Add `status:agent-ready` to put an issue at the
+front of its queue, `status:blocked` to keep it away from an issue, and answer `status:needs-human`
+issues to unblock dangerous operations.
 
 ## 4. Schedule the maintain skill
 
 The skill is [`.claude/skills/maintain/SKILL.md`](../.claude/skills/maintain/SKILL.md). Each run is
 independent and reads all state from GitHub, and a lock comment prevents overlapping runs, so any
-scheduler works. Run it at most a few times a day; once a day is the default.
+scheduler works. The project runs it hourly; any interval of an hour or more works.
 
 - **Claude Code scheduled task (cloud):** create a scheduled task on a session with this repository
   attached and the agent's `GH_TOKEN` configured as an environment secret. Prompt:
@@ -119,22 +116,17 @@ Before the first run, create the first log issue yourself or let the agent do it
 `Agent log: YYYY-MM` (current UTC month), label `agent-log`, pinned. (`Agent log: 2026-11` already
 exists; pin it from the issue page.)
 
-The maintainer's Claude account already has a **disabled** daily scheduled task named "Searchkeep
-maintain (daily)". Enable it only after step 1: under your own identity the skill stops at step 0b
-on purpose, because a maintainer must never be the agent.
-
 **Verify:** after a run, the month's log issue has a new comment with a summary, next steps and a
 hidden `agent-state` block, and no stale lock comment remains.
 
 ## 5. Recurring duties
 
-- **Review agent PRs.** Check the charter checklist, the ADR impact, the tests and the upgrade notes.
-  Files covered by CODEOWNERS (charter, ADRs, `wrangler.jsonc`, migrations, auth code, `.github/`,
-  `.claude/skills/`) need particular care.
+- **Read the monthly agent log** and skim merged agent PRs; revert anything you disagree with.
+- **Review PRs that wait for a human** (dangerous operations): check the charter checklist, the ADR
+  impact, the tests and the upgrade notes, and merge them yourself.
 - **Answer `status:needs-human` issues** in the issue itself, so the decision is recorded where the
   next run will read it.
-- **Triage decisions:** close `out-of-scope` issues or remove the label; approve proposals with
-  `status:agent-ready`.
+- **Steer priorities** with `status:agent-ready` and `status:blocked`.
 - **Keep `main` deployable.** Every merge reaches users the next time they sync their fork.
 
 ## 6. Releases

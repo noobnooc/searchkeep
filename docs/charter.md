@@ -78,19 +78,22 @@ When principles conflict, **the one listed first wins**.
 
 ## Decisions that require a human
 
-The following always need an explicit decision by a maintainer, recorded in an issue or pull
-request. Agents must open an issue (labelled `status:needs-human`) and wait:
+Agents maintain the project autonomously ([ADR 0012](adr/0012-autonomous-agent-maintenance.md)):
+they choose work, implement it, and merge their own and Dependabot pull requests once CI passes. The
+following dangerous operations always need an explicit decision by a maintainer, recorded in an
+issue or pull request. Agents must open an issue (labelled `status:needs-human`) and wait:
 
 - Any change to this charter, to `docs/roadmap.md`, or to an accepted ADR. Reversing an earlier
   decision requires a new ADR approved by a maintainer.
 - Anything that conflicts with a principle above, even partially.
-- Adding a new data source, a new runtime, a new store, or a new MCP tool.
+- Adding a new runtime or a new store, or replacing a core dependency (Hono, Drizzle, the MCP SDK,
+  Svelte).
 - Adding any write operation to an external system, or changing what is enabled by default.
 - Authentication, authorization and readiness-check changes; changes to `wrangler.jsonc`, to
-  migrations, or to how secrets are handled.
-- Adding a runtime dependency, or replacing a core dependency (Hono, Drizzle, the MCP SDK, Svelte).
+  migrations, or to how secrets are handled; anything that deletes or rewrites user data.
 - Breaking changes for existing deployments, including anything that requires users to take manual
   action after "Sync fork".
-- Merging pull requests, creating tags and publishing releases or packages.
-- Repository settings, branch protection, labels policy, CODEOWNERS and the agent's permissions.
-- Closing issues as out of scope, and anything involving security reports.
+- Merging pull requests whose code was written by someone other than the agent or Dependabot,
+  pushing to `main` directly, force-pushing, creating tags and publishing releases or packages.
+- Repository settings, rulesets, CODEOWNERS, workflow permissions and the agent's permissions.
+- Anything involving security reports or vulnerabilities.

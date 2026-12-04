@@ -12,8 +12,9 @@ Before changing anything, read:
    deliberate decisions; do not "fix" them.
 3. [docs/roadmap.md](docs/roadmap.md): what is in scope for the current version.
 
-If a task conflicts with the charter, contradicts an ADR, or would need a new ADR, **stop**: open an
-issue (or comment on the existing one), label it `status:needs-human`, mention a maintainer, and wait.
+If a task conflicts with the charter, contradicts an ADR, would need a new ADR, or is one of the
+[operations that need a human](#operations-that-need-a-human), **stop**: open an issue (or comment on
+the existing one), label it `status:needs-human`, mention a maintainer, and wait.
 
 Running the automated maintenance loop? Follow
 [.claude/skills/maintain/SKILL.md](.claude/skills/maintain/SKILL.md). Deploying Searchkeep for a
@@ -97,7 +98,7 @@ curl -X POST localhost:8787/api/dev/seed                          # in another t
   that is used for that one request and never stored, logged or returned (ADR 0009). Stored app
   credentials are read-only (Sales and Reports role, Play read-only scopes).
 - **Minimal dependencies.** Prefer a few lines over a library when a Web standard API does the job.
-  Adding a runtime dependency needs a maintainer decision.
+  Justify any new runtime dependency in the PR; replacing a core dependency needs a maintainer.
 - **Configuration only from Worker Secrets** (see the table in [docs/deploy.md](docs/deploy.md)). No
   user-specific values in the repository, and no binding IDs in `wrangler.jsonc`.
 - **Migrations are forward-only and idempotent**, generated with `db:generate`, and must apply on a
@@ -124,32 +125,54 @@ A change is done when all of these hold:
 
 ## What agents may and may not do
 
+Agents maintain this repository autonomously and ask a human only before dangerous operations
+([ADR 0012](docs/adr/0012-autonomous-agent-maintenance.md)).
+
 **Agents may, without asking:**
 
 - Read anything in the repository and on GitHub.
-- Triage issues: add `type:*` and `priority:*` labels, ask for missing information, point out
-  duplicates, label clear charter conflicts `out-of-scope` (without closing).
-- Work on issues a **maintainer** has labelled `status:agent-ready`: create a branch, write code,
-  tests and docs, open a pull request that links the issue.
-- Update their own pull requests in response to review comments and CI failures.
-- Open `agent-proposal` issues for improvements they discover.
+- Triage issues: labels, priorities, questions, duplicates, and closing duplicates, stale
+  `status:needs-info` issues (after 30 days without an answer) and clear charter conflicts, with a
+  comment that explains why.
+- Choose work themselves: any open issue, including their own `agent-proposal` issues, when the
+  change fits the charter and the roadmap and is not in the list below. `status:agent-ready` from a
+  maintainer is a priority hint, not a requirement. Skip issues a maintainer marked
+  `status:blocked` or `status:needs-human`.
+- Create branches, write code, tests and docs, and open pull requests.
+- **Merge** their own pull requests and Dependabot pull requests (any version bump) when every
+  required check on the head commit passes, the [definition of done](#definition-of-done) is met
+  (including the `CHANGELOG.md` entry, which agents may add to a Dependabot branch), the diff has been
+  reviewed by the agent itself, and nothing in it is in the list below. Merge by squash.
+- Fix a red `main` by opening and merging a fix pull request.
+- Update GitHub Actions versions in workflows, as long as permissions, secrets and triggers stay the
+  same.
 
-**Agents must not:**
+### Operations that need a human
 
-- Push to `main`, merge pull requests, create tags or releases, or publish packages.
-- Edit `docs/charter.md`, `docs/roadmap.md` or accepted ADRs. Propose changes through an issue. Draft
-  a new ADR only when a maintainer asks for it in an issue.
-- Start work that conflicts with the charter or needs a new ADR. Open an issue and wait.
-- Add `status:agent-ready` themselves, or treat a label added by a non-maintainer as approval.
-- Change repository settings, branch protection, CODEOWNERS, workflows' permissions or their own
-  access.
-- Close issues opened by other people (except as a maintainer asks), or delete comments or branches
-  that are not their own.
-- Run `pnpm run deploy`, `wrangler deploy` or anything that touches a real Cloudflare account, unless
-  a user explicitly asked you to deploy their own instance using docs/deploy.md.
+These are dangerous: hard to undo, reaching every deployment or its data, or changing the rules
+agents follow. Agents must not do them without an explicit maintainer decision recorded in an issue
+or pull request. They may prepare the change in a pull request, label the issue
+`status:needs-human`, mention a maintainer and wait, but must not merge it:
 
-Files covered by [CODEOWNERS](.github/CODEOWNERS) (charter, ADRs, `wrangler.jsonc`, migrations, auth
-code, `.github/`, `.claude/skills/`) always need a human review. Say so in the PR when you touch them.
+- Edits to `docs/charter.md`, `docs/roadmap.md` or ADRs (new ADRs included), and to the rules in
+  this section or in the maintain skill's ground rules.
+- D1 migrations and schema changes, and anything that deletes or rewrites user data.
+- Secrets, credentials, authentication, authorization (Cloudflare Access) and readiness-check
+  changes; changes to `wrangler.jsonc`.
+- Running `pnpm run deploy`, `wrangler deploy` or anything that touches a real Cloudflare account,
+  unless a user explicitly asked you to deploy their own instance using docs/deploy.md.
+- Adding a write operation to an external system, or changing what is enabled by default.
+- Breaking changes that need users to act after "Sync fork" (anything with **Upgrade notes**).
+- Adding a new runtime or store, or replacing a core dependency.
+- Pushing to `main` directly, force-pushing or rewriting published history, deleting `main`,
+  tags, releases or branches that are not the agent's own; creating tags or publishing releases or
+  packages.
+- Merging a pull request whose code was written by anyone other than the agent or Dependabot.
+- Repository settings, rulesets, CODEOWNERS, workflow permissions, secrets or triggers, and the
+  agent's own access.
+- Anything security-sensitive: vulnerability reports, leaked secrets, security fixes.
+
+When unsure whether something is on this list, treat it as if it is.
 
 ## Security rules
 

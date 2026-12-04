@@ -26,6 +26,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The maintenance agent now works autonomously: it picks its own issues, and merges its own and
+  Dependabot pull requests once CI passes. It asks a maintainer only before dangerous operations
+  (charter and ADRs, migrations and user data, secrets and auth, deployments, releases, repository
+  settings, security). See ADR 0012, which supersedes ADR 0007.
 - The GEO funnel now narrows like a funnel: each step's total counts only the pages that reached
   every earlier step (for example, Clicks counts search clicks of pages that were crawled and got AI
   visits), instead of summing the step over all pages. `geo_funnel` and `/api/geo-funnel` return

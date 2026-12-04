@@ -42,7 +42,7 @@
   description: Waiting for more information from the reporter.
 - name: status:agent-ready
   color: '0e8a16'
-  description: Approved by a maintainer for an agent to implement. Only maintainers add this.
+  description: Prioritized by a maintainer for the agent to implement next. Only maintainers add this.
 - name: status:agent-in-progress
   color: '1d76db'
   description: Claimed by an agent run. See the latest agent-state comment.
@@ -56,10 +56,10 @@
 # Other
 - name: agent-proposal
   color: '5319e7'
-  description: Proposed by an agent. Needs maintainer approval (status:agent-ready).
+  description: Proposed by an agent. The agent may implement it unless it is a dangerous operation.
 - name: out-of-scope
   color: '8b949e'
-  description: Conflicts with the charter. A maintainer decides whether to close.
+  description: Conflicts with the charter. The agent closes clear conflicts.
 - name: agent-log
   color: 'bfdadc'
   description: Monthly log of automated maintenance runs.

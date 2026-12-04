@@ -1,12 +1,12 @@
 name: Agent proposal
-description: A change proposed by an automated agent (or a contributor using the same format). Needs maintainer approval.
+description: A change proposed by an automated agent (or a contributor using the same format).
 title: 'Proposal: '
 labels: ['agent-proposal', 'status:triage']
 body:
   - type: markdown
     attributes:
       value: |
-        Proposals are not approved until a maintainer adds `status:agent-ready`.
+        The agent may implement a proposal itself unless it is one of the operations that need a human (see AGENTS.md).
         Do not include secrets, tokens or user data.
   - type: textarea
     id: problem

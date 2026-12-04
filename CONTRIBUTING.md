@@ -65,8 +65,8 @@ credentials or site lists, and keep `.dev.vars.example` free of real values.
 5. Open a pull request and fill in the template, including the charter check and, if users must do
    anything by hand after syncing, the **Upgrade notes**.
 
-The `ci` check and a review from a code owner are required before merging. Maintainers merge; they
-usually squash.
+The `ci` check is required before merging. Maintainers merge, and so does the maintenance agent for its own and Dependabot PRs (see [ADR 0012](docs/adr/0012-autonomous-agent-maintenance.md)); merges
+are usually squashed.
 
 ## Conventions
 
