@@ -157,21 +157,32 @@ Routes served by the Worker:
 | `/`           | Dashboard (single-page app served as static assets); the setup guide while locked |
 | `/setup`      | Setup guide (generic steps only, never shows data)                                |
 | `/healthz`    | Liveness check, returns only `{"ok":true}`                                        |
+| `/robots.txt` | Disallows all crawlers, so the deployment is never indexed                        |
 | `/mcp`        | MCP endpoint (Streamable HTTP, stateless)                                         |
 | `/api/status` | Readiness state and checks                                                        |
 | `/api/*`      | JSON API used by the dashboard (see below)                                        |
 
-The JSON API mirrors the tools: `/api/sites`, `/api/overview`, `/api/performance`, `/api/compare`,
-`/api/quick-wins`, `/api/cannibalization`, `/api/ctr-anomalies`, `/api/content-decay`,
-`/api/geo-funnel`, `/api/ai-crawlers`, `/api/ai-referrals`, `/api/web-vitals`, `/api/crawl-issues`,
-`/api/sitemaps`, `POST /api/inspect`, `/api/setup-status`, `/api/sync-progress`, `/api/sync-runs`,
-`POST /api/sync` and
-`POST /api/import/ai-citations`. Query parameters use the same names as the MCP tools.
+The JSON API mirrors the tools. Query parameters use the same names as the MCP tools.
+
+- Sites: `/api/sites`, `/api/overview`, `/api/performance`, `/api/compare`, `/api/quick-wins`,
+  `/api/cannibalization`, `/api/ctr-anomalies`, `/api/content-decay`, `/api/geo-funnel`,
+  `/api/ai-crawlers`, `/api/search-crawlers`, `/api/index-coverage`, `/api/ai-referrals`,
+  `/api/web-vitals`, `/api/crawl-issues`, `/api/sitemaps` and `POST /api/inspect`.
+- Apps: `/api/apps`, `/api/app-performance`, `/api/app-search-terms`, `/api/app-reviews`,
+  `/api/app-stability`, `/api/app-framework-report`, `/api/app-ads`, `/api/app-changes`,
+  `/api/app-revenue`, `/api/app-breakdown` and `/api/app-subscriptions`.
+- Sync and setup: `/api/setup-status`, `/api/sync-progress`, `/api/sync-runs`, `POST /api/sync`,
+  `POST /api/import/ai-citations`, and `/api/discover` and `/api/app-discover`, which list what the
+  stored credentials can see so the dashboard can offer choices instead of asking for identifiers.
+- Sites and apps managed in the dashboard: `GET` and `POST /api/site-configs`,
+  `DELETE /api/site-configs/:id`, `GET` and `POST /api/app-configs`, `DELETE /api/app-configs/:id`,
+  and `POST /api/app-configs/:id/enable-app-store`, which starts App Store reports with a temporary
+  Admin key that is never stored (ADR 0009).
+
 `/api/site-icon?site=<id>` returns the site's own icon for the site switcher, read from the site
 itself (its apple-touch-icon, icon or `/favicon.ico`), never from a third-party icon service.
 `/api/app-icon?app=<id>` returns the app's icon: its newest build's icon from App Store Connect,
-else its linked site's icon. Without a
-valid Access JWT, `/api/*` returns 403 `{"code":"locked","state":"no_access",...}` and `/mcp`
+else its linked site's icon. Without a valid Access JWT, `/api/*` returns 403 `{"code":"locked","state":"no_access",...}` and `/mcp`
 returns a JSON-RPC error.
 
 The decisions behind this design are recorded in [docs/adr/](docs/adr/README.md).
