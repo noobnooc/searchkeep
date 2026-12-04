@@ -34,6 +34,7 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
   do by hand.
+- `hono` is updated to 4.13.19 (patch release); nothing to do by hand.
 
 ### Added
 
