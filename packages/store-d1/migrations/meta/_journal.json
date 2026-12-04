@@ -106,6 +106,13 @@
       "when": 1794580798151,
       "tag": "0014_app_ads",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796390800920,
+      "tag": "0015_gsc_branded",
+      "breakpoints": true
     }
   ]
 }

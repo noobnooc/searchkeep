@@ -8,8 +8,12 @@ import { isRateLimited, SourceError } from '../http.js';
 import type { GscClient, GscRow, GscSearchAnalyticsRequest, GscUrlInspection, SitemapReader, SourceClients } from '../sources.js';
 import type { Store } from '../store.js';
 import {
+  GOOGLE_BRANDED_VALUES,
+  GSC_BRANDED_SINCE,
   PAGE_ONLY_SEARCH_TYPES,
   type AppearanceInput,
+  type BrandedInput,
+  type GoogleBranded,
   type CrawlerKind,
   type CrawlerRequestInput,
   type DateRange,
@@ -784,6 +788,34 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
               }
             }
             return store.writeSearchAppearances(site.id, 'web', rows);
+          },
+        });
+      }
+
+      // Google's branded / non-branded split of web search (brandedClassification): one call per range.
+      // Search Console has it from February 21, 2026, and only for eligible top-level properties; the
+      // others get no rows, which is not an error.
+      if (config.gsc.branded) {
+        await dataset({
+          task: 'gsc.branded',
+          historyTask: 'gsc.branded_backfill',
+          keys: extraKeys('branded'),
+          months: config.sync.backfillMonths,
+          calls: 1,
+          tier: extras,
+          pull: async (range) => {
+            if (range.end < GSC_BRANDED_SINCE) {
+              budget.refund('gsc', 1);
+              return 0;
+            }
+            const from = { start: maxDate(range.start, GSC_BRANDED_SINCE), end: range.end };
+            const rows: BrandedInput[] = [];
+            for (const r of await query(from, { dimensions: ['date', 'brandedClassification'] }, 25_000)) {
+              const branded = r.keys[1] as GoogleBranded;
+              if (!GOOGLE_BRANDED_VALUES.includes(branded)) continue;
+              rows.push({ date: r.keys[0]!, branded, clicks: r.clicks, impressions: r.impressions, position: r.position });
+            }
+            return store.writeSearchBranded(site.id, rows);
           },
         });
       }

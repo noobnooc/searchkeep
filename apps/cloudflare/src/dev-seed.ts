@@ -11,6 +11,7 @@ import {
   toIsoDate,
   type AppConfig,
   type AppearanceInput,
+  type BrandedInput,
   type AppReferrerInput,
   type AppReviewInput,
   type AppSearchTermInput,
@@ -105,9 +106,10 @@ export async function seedDemo(store: Store, siteId: string, domain: string, tod
     }
   }
   n += await store.writeSearchFacts(siteId, 'bing', bing);
-  // Search Console image search and search appearance for the last 90 days.
+  // Search Console image search, search appearance and Google's branded split for the last 90 days.
   const image: SearchFactInput[] = [];
   const appearances: AppearanceInput[] = [];
+  const branded: BrandedInput[] = [];
   for (let i = 0; i < 90; i++) {
     const date = addDays(end, -i);
     image.push({ date, kind: 'total', clicks: Math.round(4 + r() * 6), impressions: Math.round(300 + r() * 200), position: 14 });
@@ -128,9 +130,18 @@ export async function seedDemo(store: Store, siteId: string, domain: string, tod
       impressions: Math.round(30 + r() * 20),
       position: 8,
     });
+    branded.push({ date, branded: 'BRANDED', clicks: Math.round(30 + r() * 15), impressions: Math.round(200 + r() * 80), position: 1.6 });
+    branded.push({
+      date,
+      branded: 'NON_BRANDED',
+      clicks: Math.round(40 + r() * 30),
+      impressions: Math.round(2_500 + r() * 900),
+      position: 11.5,
+    });
   }
   n += await store.writeSearchFacts(siteId, 'gsc', image, 'image');
   n += await store.writeSearchAppearances(siteId, 'web', appearances);
+  n += await store.writeSearchBranded(siteId, branded);
   // Cloudflare: AI crawlers and AI referrals for the last 30 days.
   const crawlers = AI_CRAWLERS.slice(0, 12);
   for (let i = 0; i < 30; i++) {

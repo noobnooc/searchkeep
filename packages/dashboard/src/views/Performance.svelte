@@ -50,8 +50,9 @@
   const isTime = $derived(TIME.includes(dim));
   const isBreakdown = $derived(BREAKDOWN.includes(dim));
   const isAppearance = $derived(dim === 'appearance');
-  /** Search appearance and country/device come without query and page filters. */
-  const standalone = $derived(isBreakdown || isAppearance);
+  const isBranded = $derived(dim === 'branded');
+  /** Search appearance, Google's branded split and country/device come without query and page filters. */
+  const standalone = $derived(isBreakdown || isAppearance || isBranded);
   const bing = $derived(ui.source === 'bing');
   const type = $derived<SearchType>(bing ? 'web' : searchType);
   const pageOnly = $derived(PAGE_ONLY.includes(type));
@@ -100,6 +101,7 @@
     { value: 'country', label: 'Country' },
     { value: 'device', label: 'Device' },
     { value: 'appearance', label: 'Appearance' },
+    { value: 'branded', label: 'Branded' },
     { value: 'date', label: 'Day' },
     { value: 'week', label: 'Week' },
     { value: 'month', label: 'Month' },
@@ -108,7 +110,8 @@
   function unavailable(d: Dimension): string | null {
     if (bing && BREAKDOWN.includes(d)) return 'Bing does not provide country or device breakdowns';
     if (bing && d === 'appearance') return 'Bing does not report search appearance';
-    if (type !== 'web' && (BREAKDOWN.includes(d) || d === 'appearance')) return 'Available for web search only';
+    if (bing && d === 'branded') return 'Bing does not classify branded queries';
+    if (type !== 'web' && (BREAKDOWN.includes(d) || d === 'appearance' || d === 'branded')) return 'Available for web search only';
     if (pageOnly && d === 'query') return 'Discover and Google News report pages, not queries';
     return null;
   }
@@ -142,6 +145,8 @@
         const v = (r.device ?? '').toLowerCase();
         return v ? v.charAt(0).toUpperCase() + v.slice(1) : '—';
       }
+      case 'branded':
+        return r.branded === 'BRANDED' ? 'Branded' : r.branded === 'NON_BRANDED' ? 'Non-branded' : '—';
       case 'appearance': {
         const v = (r.appearance ?? '').toLowerCase().replace(/_/g, ' ');
         return v ? v.charAt(0).toUpperCase() + v.slice(1) : '—';
@@ -246,7 +251,10 @@
   </div>
 
   {#if standalone && (ui.brand !== 'all' || queryText || pageText)}
-    <p class="hint"><Icon name="info" size={13} /> Brand, query and page filters don’t apply to {isAppearance ? 'search appearance' : 'country and device'}.</p>
+    <p class="hint"><Icon name="info" size={13} /> Brand, query and page filters don’t apply to {isAppearance ? 'search appearance' : isBranded ? 'Google’s branded split' : 'country and device'}.</p>
+  {/if}
+  {#if isBranded}
+    <p class="hint"><Icon name="info" size={13} /> Google’s own branded / non-branded classification of all web search traffic, anonymized queries included (from Feb 21, 2026; eligible properties only). It does not use your brand regex.</p>
   {/if}
 
   {#if perf.error}

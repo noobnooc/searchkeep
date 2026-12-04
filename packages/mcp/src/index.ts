@@ -182,13 +182,13 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       title: 'Query search performance',
       description:
-        'Clicks, impressions, CTR and average position from GSC or Bing, grouped by any of date/week/month/query/page/country/device/appearance, with filters. GSC also covers image, video, News, Discover and Google News (searchType). country/device combine with query or page (not both) only for sites in GSC_SEGMENT_SITES. appearance (rich results, videos, ...) combines only with date/week/month.',
+        "Clicks, impressions, CTR and average position from GSC or Bing, grouped by any of date/week/month/query/page/country/device/appearance/branded, with filters. GSC also covers image, video, News, Discover and Google News (searchType). country/device combine with query or page (not both) only for sites in GSC_SEGMENT_SITES. appearance (rich results, videos, ...) and branded (Google's own branded / non-branded split of all web search traffic, anonymized queries included, from 2026-02-21) combine only with date/week/month.",
       inputSchema: {
         ...common,
         source,
         searchType,
         dimensions: z
-          .array(z.enum(['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance']))
+          .array(z.enum(['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance', 'branded']))
           .max(3)
           .optional()
           .describe('Group-by dimensions. Empty = totals.'),
@@ -200,6 +200,12 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           .string()
           .optional()
           .describe('Only this search appearance, e.g. VIDEO or REVIEW_SNIPPET (group by appearance to list them). GSC web search only.'),
+        branded: z
+          .enum(['BRANDED', 'NON_BRANDED'])
+          .optional()
+          .describe(
+            "Only Google's branded or non-branded totals (Search Console's brandedClassification). GSC web search only; independent of the brand regex filter.",
+          ),
         orderBy: z.enum(['clicks', 'impressions', 'ctr', 'position', 'date']).optional(),
         order: z.enum(['asc', 'desc']).optional(),
       },

@@ -416,6 +416,7 @@ app.get(
         country: x.get('country'),
         device: x.get('device'),
         appearance: x.get('appearance'),
+        branded: x.get('branded'),
         orderBy: x.get('orderBy') as 'clicks' | undefined,
         order: x.get('order') as 'asc' | 'desc' | undefined,
       }),

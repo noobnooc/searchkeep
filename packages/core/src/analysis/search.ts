@@ -1,8 +1,11 @@
 import { SearchkeepError, segmentsEnabled } from '../config.js';
 import { addDays, previousPeriod, rangeLength, weekStart } from '../dates.js';
 import {
+  GOOGLE_BRANDED_VALUES,
+  GSC_BRANDED_SINCE,
   PAGE_ONLY_SEARCH_TYPES,
   type DateRange,
+  type GoogleBranded,
   type GscSearchType,
   type PerformanceDimension,
   type PerformanceFilters,
@@ -62,11 +65,15 @@ export interface QueryPerformanceParams extends CommonParams {
   device?: string;
   /** Only this search appearance (e.g. VIDEO); with no or only time dimensions. */
   appearance?: string;
+  /** Only Google's branded or non-branded totals (BRANDED or NON_BRANDED); with no or only time dimensions. */
+  branded?: string;
   orderBy?: 'clicks' | 'impressions' | 'ctr' | 'position' | 'date';
   order?: 'asc' | 'desc';
 }
 
-const DIMENSIONS: PerformanceDimension[] = ['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance'];
+const DIMENSIONS: PerformanceDimension[] = ['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance', 'branded'];
+
+const BRANDED_NOTE = `Branded / non-branded is Google's own classification (Search Console's brandedClassification, from ${GSC_BRANDED_SINCE}). It covers all web search traffic, anonymized queries included, and is independent of the brand regex. Search Console provides it only for eligible properties.`;
 
 const SEGMENT_NOTE =
   'Country/device rows of queries and pages are the opt-in segments (GSC_SEGMENT_SITES): the top 1,000 rows per day each, for the last 3 months.';
@@ -86,7 +93,21 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   const hasQuery = Boolean(dimensions.includes('query') || p.queryContains || r.brand !== 'all');
   const hasPage = Boolean(dimensions.includes('page') || p.pageContains);
   const hasAppearance = Boolean(dimensions.includes('appearance') || p.appearance);
+  const hasBranded = Boolean(dimensions.includes('branded') || p.branded);
   const bad = (message: string) => new SearchkeepError('bad_request', message);
+  const branded = p.branded?.toUpperCase();
+  if (branded !== undefined && !GOOGLE_BRANDED_VALUES.includes(branded as GoogleBranded))
+    throw bad(`branded must be one of ${GOOGLE_BRANDED_VALUES.join(', ')}.`);
+  if (hasBranded) {
+    if (r.source === 'bing') throw bad("Bing does not report Google's branded classification.");
+    if (r.brand !== 'all')
+      throw bad('branded is Google\'s classification and brand is the brand regex: use one of them (leave brand at "all").');
+    if (hasAppearance || hasBreakdown || hasQuery || hasPage)
+      throw bad(
+        "Google's branded classification is synced as site totals: combine it only with date, week or month, not with query, page, country, device or appearance.",
+      );
+    if (r.searchType !== 'web') throw bad("Google's branded classification is synced for web search only.");
+  }
   if (hasAppearance) {
     if (r.source === 'bing') throw bad('Bing does not report search appearance.');
     if (hasBreakdown || hasQuery || hasPage)
@@ -116,6 +137,7 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   if (p.country) filters.country = p.country.toLowerCase();
   if (p.device) filters.device = p.device.toUpperCase();
   if (p.appearance) filters.appearance = p.appearance.toUpperCase();
+  if (branded) filters.branded = branded as GoogleBranded;
   const rows = await ctx.store.queryPerformance({
     siteId: r.site.id,
     source: r.source,
@@ -135,6 +157,11 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
     notes.push("Bing reports no position for site totals; the position shown is the impression-weighted average of Bing's query rows.");
   if (hasAppearance && rows.length === 0 && !ctx.config.gsc.searchAppearance)
     notes.push('Search appearance is not synced (GSC_SEARCH_APPEARANCE is false).');
+  if (hasBranded) notes.push(BRANDED_NOTE);
+  if (hasBranded && rows.length === 0 && !ctx.config.gsc.branded)
+    notes.push("Google's branded classification is not synced (GSC_BRANDED is false).");
+  if (hasBranded && r.range.start < GSC_BRANDED_SINCE)
+    notes.push(`Search Console has no branded classification before ${GSC_BRANDED_SINCE}.`);
   return {
     site: r.site.id,
     source: r.source,

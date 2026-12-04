@@ -8,7 +8,13 @@ import { loadConfig, type SearchkeepConfig } from '../config.js';
 import { addDays } from '../dates.js';
 import type { SitemapContents, SourceClients } from '../sources.js';
 import type { Store } from '../store.js';
-import type { GscSearchType, PerformanceDimension, SearchFactInput, UrlInspectionInput } from '../types.js';
+import {
+  GSC_BRANDED_SINCE,
+  type GscSearchType,
+  type PerformanceDimension,
+  type SearchFactInput,
+  type UrlInspectionInput,
+} from '../types.js';
 import { SourceError } from '../http.js';
 import { runSync, type SyncContext } from '../sync/run-sync.js';
 import { syncProgress } from '../sync/progress.js';
@@ -59,6 +65,7 @@ function config(extra: Record<string, string> = {}, sites: object[] = [SITE]): S
     CLOUDFLARE_ACCOUNT_ID: 'acct',
     GSC_SEARCH_TYPES: 'none',
     GSC_SEARCH_APPEARANCE: 'false',
+    GSC_BRANDED: 'false',
     ...extra,
   });
 }
@@ -331,6 +338,43 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         ]);
         await expect(
           store.queryPerformance({ siteId: 'acme', source: 'gsc', range, dimensions: ['appearance', 'query'] }),
+        ).rejects.toThrow();
+      });
+
+      it("stores Google's branded split on its own", async () => {
+        await store.writeSearchBranded('acme', [
+          { date: '2026-10-01', branded: 'BRANDED', clicks: 4, impressions: 40, position: 1 },
+          { date: '2026-10-01', branded: 'NON_BRANDED', clicks: 6, impressions: 200, position: 9 },
+          { date: '2026-10-02', branded: 'BRANDED', clicks: 2, impressions: 60, position: 2 },
+        ]);
+        expect(
+          await store.writeSearchBranded('acme', [{ date: '2026-10-01', branded: 'BRANDED', clicks: 4, impressions: 40, position: 1 }]),
+        ).toBe(0);
+        expect(await store.queryPerformance({ siteId: 'acme', source: 'gsc', range, dimensions: ['branded'] })).toEqual([
+          { branded: 'NON_BRANDED', clicks: 6, impressions: 200, ctr: 0.03, position: 9 },
+          { branded: 'BRANDED', clicks: 6, impressions: 100, ctr: 0.06, position: 1.6 },
+        ]);
+        const series = await store.queryPerformance({
+          siteId: 'acme',
+          source: 'gsc',
+          range,
+          dimensions: ['date'],
+          filters: { branded: 'BRANDED' },
+          orderBy: 'date',
+          order: 'asc',
+        });
+        expect(series.map((r) => [r.date, r.clicks])).toEqual([
+          ['2026-10-01', 4],
+          ['2026-10-02', 2],
+        ]);
+        // Web search totals are not touched.
+        expect((await store.queryPerformance({ siteId: 'acme', source: 'gsc', range, dimensions: [] }))[0]).toMatchObject({
+          clicks: 280,
+          impressions: 5600,
+        });
+        await expect(store.queryPerformance({ siteId: 'acme', source: 'gsc', range, dimensions: ['branded', 'query'] })).rejects.toThrow();
+        await expect(
+          store.queryPerformance({ siteId: 'acme', source: 'gsc', range, dimensions: ['branded', 'appearance'] }),
         ).rejects.toThrow();
       });
 
@@ -790,21 +834,23 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
               position: pageOnly ? 0 : position,
             });
             const rows =
-              dims[0] === 'searchAppearance'
-                ? [row(['VIDEO'], 20, 200, 4), row(['REVIEW_SNIPPET'], 6, 90, 6)]
-                : req.searchAppearance
-                  ? days.map((d) => row([d], req.searchAppearance === 'VIDEO' ? 2 : 1, 20, req.searchAppearance === 'VIDEO' ? 4 : 6))
-                  : dims.length === 1
-                    ? days.map((d) => row([d], 10, 100, 5))
-                    : dims.length === 4
-                      ? days.map((d) =>
-                          row([d, dims[1] === 'query' ? 'acme widgets' : 'https://acme.com/widgets', 'usa', 'MOBILE'], 4, 40, 3),
-                        )
-                      : dims.includes('country')
-                        ? days.map((d) => row([d, 'usa', 'MOBILE'], 10, 100, 5))
-                        : dims.length === 2
-                          ? days.map((d) => row([d, 'https://acme.com/widgets'], 3, 30, 0))
-                          : days.map((d) => row([d, 'acme widgets', 'https://acme.com/widgets?ref=x'], 9, 80, 3));
+              dims[1] === 'brandedClassification'
+                ? days.flatMap((d) => [row([d, 'BRANDED'], 3, 30, 2), row([d, 'NON_BRANDED'], 7, 70, 6)])
+                : dims[0] === 'searchAppearance'
+                  ? [row(['VIDEO'], 20, 200, 4), row(['REVIEW_SNIPPET'], 6, 90, 6)]
+                  : req.searchAppearance
+                    ? days.map((d) => row([d], req.searchAppearance === 'VIDEO' ? 2 : 1, 20, req.searchAppearance === 'VIDEO' ? 4 : 6))
+                    : dims.length === 1
+                      ? days.map((d) => row([d], 10, 100, 5))
+                      : dims.length === 4
+                        ? days.map((d) =>
+                            row([d, dims[1] === 'query' ? 'acme widgets' : 'https://acme.com/widgets', 'usa', 'MOBILE'], 4, 40, 3),
+                          )
+                        : dims.includes('country')
+                          ? days.map((d) => row([d, 'usa', 'MOBILE'], 10, 100, 5))
+                          : dims.length === 2
+                            ? days.map((d) => row([d, 'https://acme.com/widgets'], 3, 30, 0))
+                            : days.map((d) => row([d, 'acme widgets', 'https://acme.com/widgets?ref=x'], 9, 80, 3));
             const from = req.startRow ?? 0;
             return rows.slice(from, from + req.rowLimit);
           },
@@ -1342,13 +1388,14 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect(await store.getMeta(syncKeys.backoff)).toBeNull();
       });
 
-      it('syncs other search types, search appearance and opt-in segments, each with its own cursors', async () => {
+      it('syncs other search types, search appearance, the branded split and opt-in segments, each with its own cursors', async () => {
         const cfg = config(
           {
             SYNC_MAX_CALLS_PER_RUN: '900',
             GSC_BACKFILL_MONTHS: '1',
             GSC_SEARCH_TYPES: 'image,video,discover,webMultimodal',
             GSC_SEARCH_APPEARANCE: 'true',
+            GSC_BRANDED: 'true',
             GSC_SEGMENT_SITES: 'acme',
           },
           [searchOnly(SITE), searchOnly(SITE_2)],
@@ -1398,6 +1445,24 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
           ['REVIEW_SNIPPET', 19],
         ]);
         await expect(queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['appearance', 'page'] })).rejects.toThrow(/on its own/);
+        // Google's branded split: one call per range, by date and brandedClassification.
+        expect(calls.filter((x) => x === 'web:date+brandedClassification')).toHaveLength(4);
+        const branded = await queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['branded'] });
+        expect(branded.rows).toEqual([
+          { branded: 'NON_BRANDED', clicks: 133, impressions: 1330, ctr: 0.1, position: 6 },
+          { branded: 'BRANDED', clicks: 57, impressions: 570, ctr: 0.1, position: 2 },
+        ]);
+        expect(branded.notes.join(' ')).toMatch(/Google's own classification/);
+        const brandedSeries = await queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['week'], branded: 'branded' });
+        expect(brandedSeries.rows.map((r) => r.clicks)).toEqual([12, 21, 21, 3]);
+        await expect(queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['branded', 'query'] })).rejects.toThrow(/site totals/);
+        await expect(queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['branded'], brand: 'brand' })).rejects.toThrow(
+          /brand regex/,
+        );
+        await expect(queryPerformance(ctx, { site: 'acme', ...range, branded: 'maybe' })).rejects.toThrow(/BRANDED, NON_BRANDED/);
+        await expect(queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['branded'], searchType: 'image' })).rejects.toThrow(
+          /web search only/,
+        );
         // Country and device of queries and pages, for the opted-in site only.
         const usa = await queryPerformance(ctx, { site: 'acme', ...range, dimensions: ['query'], country: 'usa' });
         expect(usa.rows).toEqual([expect.objectContaining({ query: 'acme widgets', clicks: 76 })]);
@@ -1408,13 +1473,42 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         );
         // Each dataset backfills on its own cursor (segments are capped at 3 months; 1 here).
         const cursors = await store.listMeta('gsc:');
-        for (const d of ['image', 'video', 'discover', 'webMultimodal', 'appearance', 'segments']) {
+        for (const d of ['image', 'video', 'discover', 'webMultimodal', 'appearance', 'branded', 'segments']) {
           expect(cursors[`gsc:${d}:backfill:acme`]).toBe('2026-09-20');
         }
         expect(cursors['gsc:backfill:acme']).toBe('2026-09-20');
         expect(cursors['gsc:segments:backfill:beta']).toBeUndefined();
         // A second run the same day has nothing due.
         expect((await sync(store, { config: cfg, clients: c, trigger: 'cron', now: NOW })).status).toBe('skipped');
+      });
+
+      it("asks for Google's branded split only from the day Search Console has it", async () => {
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '12', GSC_BRANDED: 'true' }, [
+          { id: 'acme', domain: 'acme.com', gscProperty: 'sc-domain:acme.com' },
+        ]);
+        const c = clients();
+        const ranges: string[] = [];
+        const searchAnalytics = c.gsc!.searchAnalytics.bind(c.gsc);
+        c.gsc!.searchAnalytics = async (req) => {
+          if (req.dimensions.includes('brandedClassification')) ranges.push(`${req.startDate}..${req.endDate}`);
+          return searchAnalytics(req);
+        };
+        expect((await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW, timeBudgetMs: 60_000 })).status).toBe('ok');
+        expect(ranges.length).toBeGreaterThan(1);
+        expect(ranges.every((r) => r >= GSC_BRANDED_SINCE)).toBe(true);
+        expect(ranges.some((r) => r.startsWith(`${GSC_BRANDED_SINCE}..`))).toBe(true);
+        // Older ranges are passed over without a call, and the backfill still completes.
+        expect(await store.getMeta('gsc:branded:backfill:acme')).toBe('2025-10-20');
+        const rows = await store.queryPerformance({
+          siteId: 'acme',
+          source: 'gsc',
+          range: { start: '2025-10-20', end: '2026-10-19' },
+          dimensions: ['month'],
+          filters: { branded: 'BRANDED' },
+          orderBy: 'date',
+          order: 'asc',
+        });
+        expect(rows[0]).toMatchObject({ month: '2026-02', clicks: 24 });
       });
 
       it('recovers the days another dataset missed while web search kept syncing', async () => {

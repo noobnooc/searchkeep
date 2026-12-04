@@ -32,7 +32,7 @@ export const CHUNK_DAYS = { gsc: 30, cfCrawlers: 30, cfRum: 90 } as const;
  * Search Console datasets besides web search, each with its own cursors (so
  * they backfill on their own when a deployment starts syncing them).
  */
-export type GscExtraDataset = Exclude<GscSearchType, 'web'> | 'appearance' | 'segments';
+export type GscExtraDataset = Exclude<GscSearchType, 'web'> | 'appearance' | 'branded' | 'segments';
 
 /** A range is cut to a third when it has to be split: 30 → 10 → 3 → 1 day. */
 export const shrinkChunk = (days: number) => Math.max(1, Math.floor(days / 3));
@@ -59,7 +59,7 @@ export const syncKeys = {
   /** Oldest GSC day pulled; the history backfill walks it back. */
   gscBackfill: (site: string) => `gsc:backfill:${site}`,
   gscSitemaps: (site: string) => `gsc:sitemaps:${site}`,
-  /** The same three cursors for the other Search Console datasets (search types, appearance, segments). */
+  /** The same three cursors for the other Search Console datasets (search types, appearance, branded, segments). */
   gscExtraDaily: (dataset: GscExtraDataset, site: string) => `gsc:${dataset}:daily:${site}:progress`,
   gscExtraBackfill: (dataset: GscExtraDataset, site: string) => `gsc:${dataset}:backfill:${site}`,
   gscExtraChunk: (dataset: GscExtraDataset, site: string) => `gsc:${dataset}:chunk:${site}`,

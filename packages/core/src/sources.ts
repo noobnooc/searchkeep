@@ -23,7 +23,7 @@ export interface GscRow {
   position: number;
 }
 
-export type GscDimension = 'date' | 'query' | 'page' | 'country' | 'device' | 'searchAppearance';
+export type GscDimension = 'date' | 'query' | 'page' | 'country' | 'device' | 'searchAppearance' | 'brandedClassification';
 
 export interface GscSearchAnalyticsRequest {
   property: string;

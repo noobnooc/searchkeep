@@ -89,6 +89,25 @@ export interface AppearanceInput {
   position?: number | null;
 }
 
+/**
+ * Google's own branded / non-branded split of GSC web search totals for one day (the Search
+ * Analytics API's `brandedClassification` dimension, data from February 21, 2026). Unlike the
+ * brand regex it also covers anonymized queries.
+ */
+export interface BrandedInput {
+  date: IsoDate;
+  branded: GoogleBranded;
+  clicks: number;
+  impressions: number;
+  position?: number | null;
+}
+
+/** Values of Search Console's `brandedClassification` dimension. */
+export type GoogleBranded = 'BRANDED' | 'NON_BRANDED';
+export const GOOGLE_BRANDED_VALUES: readonly GoogleBranded[] = ['BRANDED', 'NON_BRANDED'];
+/** First day Search Console reports `brandedClassification` for. */
+export const GSC_BRANDED_SINCE: IsoDate = '2026-02-21';
+
 /** One query (`kind: 'query'`) or one page (`kind: 'page'`) on one day, split by country and device. */
 export interface SegmentInput {
   date: IsoDate;
@@ -254,7 +273,7 @@ export interface Metrics {
 }
 
 export type BrandFilter = 'all' | 'brand' | 'non_brand';
-export type PerformanceDimension = 'date' | 'week' | 'month' | 'query' | 'page' | 'country' | 'device' | 'appearance';
+export type PerformanceDimension = 'date' | 'week' | 'month' | 'query' | 'page' | 'country' | 'device' | 'appearance' | 'branded';
 
 export interface PerformanceFilters {
   /** Case-insensitive substring match on the query text. */
@@ -265,6 +284,8 @@ export interface PerformanceFilters {
   device?: string;
   /** Exact search appearance, e.g. `VIDEO` (GSC only; not with query, page, country or device). */
   appearance?: string;
+  /** Google's branded classification (GSC web search only; not with query, page, country, device or appearance). */
+  branded?: GoogleBranded;
   brand?: BrandFilter;
 }
 
@@ -273,7 +294,8 @@ export interface PerformanceFilters {
  * - query/page dimensions and filters: `search_facts` (query × page, or Bing's query and page rows);
  * - country/device alone: the country × device breakdown;
  * - country/device with query or page (not both): the opt-in segments (GSC_SEGMENT_SITES);
- * - appearance: the search appearance series (alone or with a time dimension).
+ * - appearance: the search appearance series (alone or with a time dimension);
+ * - branded: Google's branded / non-branded totals (alone or with a time dimension).
  */
 export interface PerformanceQuery {
   siteId: string;
@@ -303,6 +325,7 @@ export interface PerformanceRow extends Metrics {
   country?: string;
   device?: string;
   appearance?: string;
+  branded?: GoogleBranded;
 }
 
 export interface CrawlerQuery {

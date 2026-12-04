@@ -150,6 +150,7 @@ describe('search console options', () => {
     expect(defaults.gsc).toMatchObject({
       searchTypes: ['image', 'video', 'news', 'discover', 'googleNews'],
       searchAppearance: true,
+      branded: true,
       segmentSites: [],
       inspectionsPerDay: 200,
     });
@@ -157,12 +158,14 @@ describe('search console options', () => {
     const set = loadConfig({
       GSC_SEARCH_TYPES: 'Image, discover,web,bogus',
       GSC_SEARCH_APPEARANCE: 'false',
+      GSC_BRANDED: 'FALSE',
       GSC_SEGMENT_SITES: 'acme, beta',
       GSC_INSPECTIONS_PER_DAY: '5000',
     });
     expect(set.gsc).toMatchObject({
       searchTypes: ['image', 'discover'],
       searchAppearance: false,
+      branded: false,
       segmentSites: ['acme', 'beta'],
       inspectionsPerDay: 2000,
     });

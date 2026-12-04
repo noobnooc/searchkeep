@@ -15,7 +15,10 @@
       <tr>
         <td>Google Search Console</td>
         <td>Service account (<code>webmasters.readonly</code>), Restricted user</td>
-        <td>Search Analytics (web, image, video, News, Discover, Google News, search appearance), sitemaps, URL Inspection (index coverage)</td>
+        <td>
+          Search Analytics (web, image, video, News, Discover, Google News, search appearance, branded classification), sitemaps,
+          URL Inspection (index coverage)
+        </td>
         <td>Daily</td>
       </tr>
       <tr>
@@ -148,6 +151,11 @@
   </li>
   <li>Search appearance per day (rich results, videos, AMP, ...), unless <code>GSC_SEARCH_APPEARANCE</code> is <code>false</code>.</li>
   <li>
+    Google’s branded / non-branded split of web search per day (<code>brandedClassification</code>, from February 21, 2026, for
+    eligible properties), unless <code>GSC_BRANDED</code> is <code>false</code>. Unlike the brand regex it covers anonymized
+    queries too.
+  </li>
+  <li>
     Opt-in (<code>GSC_SEGMENT_SITES</code>): the top 1,000 queries and pages per day by country and device, for the last
     3 months, so queries and pages can be combined with country and device.
   </li>
@@ -187,6 +195,10 @@
   <li>
     <strong>Search appearance on its own.</strong> Search Console reports it only by itself (with a date), never
     together with query, page, country or device.
+  </li>
+  <li>
+    <strong>Google’s branded split as site totals.</strong> It is synced per day only, not per query or page, and is
+    separate from the <code>brand</code> filter (your brand regex).
   </li>
 </ul>
 

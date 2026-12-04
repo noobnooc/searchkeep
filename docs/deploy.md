@@ -103,6 +103,7 @@ are never shown, which is expected.
 | `SYNC_MAX_CALLS_PER_RUN`  | optional | 14          | Max outbound API calls per sync pass, 5–900. Default `35` (Workers Free allows 50); on Workers Paid use `100` or more                                                            |
 | `GSC_SEARCH_TYPES`        | optional | 14          | Search Console search types synced besides web search. Default `image,video,news,discover,googleNews`; add `webMultimodal` for Google Lens and Circle to Search; `none` for none |
 | `GSC_SEARCH_APPEARANCE`   | optional | 14          | `false` to stop syncing search appearance (rich results, videos, ...). Default `true`                                                                                            |
+| `GSC_BRANDED`             | optional | 14          | `false` to stop syncing Google's branded / non-branded split of web search. Default `true`                                                                                       |
 | `GSC_SEGMENT_SITES`       | optional | 14          | Site ids (comma-separated) or `all` whose queries and pages are also synced per country and device. Default none                                                                 |
 | `GSC_INSPECTIONS_PER_DAY` | optional | 14          | URL inspections per site and day for index coverage, 0–2000. Default `200`; `0` turns index coverage off                                                                         |
 | `APPS`                    | no       | 14a         | JSON array describing your apps; optional, apps can be added in the dashboard instead                                                                                            |
@@ -739,7 +740,8 @@ The output lists your sites, including each `bingSiteUrl` from `SITES`.
   [Troubleshooting](#sync-is-slow-or-units-are-skipped)).
 - **More Search Console data**: `GSC_SEARCH_TYPES` (default all five: `image`, `video`, `news` for
   the News tab, `discover`, `googleNews`; `webMultimodal` for Google Lens, Circle to Search and image
-  uploads is opt-in) and `GSC_SEARCH_APPEARANCE` (default `true`) need nothing else; a search type without traffic costs one call per 30 days. `GSC_SEGMENT_SITES` (default off)
+  uploads is opt-in), `GSC_SEARCH_APPEARANCE` and `GSC_BRANDED` (Google's branded / non-branded
+  split, from February 21, 2026; both default `true`) need nothing else; a search type without traffic costs one call per 30 days. `GSC_SEGMENT_SITES` (default off)
   also syncs each site's top 1,000 queries and pages per day by country and device, for the last 3
   months, so `query_performance` can answer "top queries in the US" or "top pages on mobile". It
   writes the most rows of these options: set it only for the sites you need it for.
@@ -982,7 +984,7 @@ How the sync works:
   over the sites, so with many sites each one gets its latest days early instead of waiting for all
   the sites before it.
 - **Then the other datasets' latest days:** Search Console's other search types
-  (`GSC_SEARCH_TYPES`), search appearance and, for `GSC_SEGMENT_SITES`, the country × device
+  (`GSC_SEARCH_TYPES`), search appearance, Google's branded split and, for `GSC_SEGMENT_SITES`, the country × device
   segments, plus search engine crawler requests from Cloudflare. Each dataset keeps its own cursors,
   so one added by an upgrade backfills on its own without re-pulling the others.
 - **Then history, for all sites at once, newest day first:** GSC history back 16 months

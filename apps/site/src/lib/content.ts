@@ -101,7 +101,7 @@ export const TOOLS: Tool[] = [
     name: 'query_performance',
     summary: 'Clicks, impressions, CTR and position by any dimension.',
     description:
-      'The general-purpose search analytics query. Groups GSC or Bing data by up to three dimensions and filters by query, page, country, device or search appearance. It reads the history stored in D1, so ranges older than 16 months work once you have kept them. Besides web search, GSC data covers image, video, News, Discover and Google News (`searchType`). `country` and `device` combine with `query` or `page` (not both) only for sites in `GSC_SEGMENT_SITES`, which also syncs those rows; otherwise Search Console stores them separately. `appearance` (rich results, videos, AMP, ...) combines only with `date`, `week` and `month`, as Search Console reports it on its own. Bing has no country, device or appearance data and reports queries and pages separately; its site totals take the position of its query rows.',
+      "The general-purpose search analytics query. Groups GSC or Bing data by up to three dimensions and filters by query, page, country, device, search appearance or Google's branded classification. It reads the history stored in D1, so ranges older than 16 months work once you have kept them. Besides web search, GSC data covers image, video, News, Discover and Google News (`searchType`). `country` and `device` combine with `query` or `page` (not both) only for sites in `GSC_SEGMENT_SITES`, which also syncs those rows; otherwise Search Console stores them separately. `appearance` (rich results, videos, AMP, ...) and `branded` (Google's own branded / non-branded split of all web search traffic, anonymized queries included, from February 21, 2026) combine only with `date`, `week` and `month`, as Search Console reports them on their own; `branded` does not use the brand regex. Bing has no country, device or appearance data and reports queries and pages separately; its site totals take the position of its query rows.",
     readOnly: true,
     params: [
       site,
@@ -112,7 +112,7 @@ export const TOOLS: Tool[] = [
       searchType,
       {
         name: 'dimensions',
-        type: 'Array<"date" | "week" | "month" | "query" | "page" | "country" | "device" | "appearance">',
+        type: 'Array<"date" | "week" | "month" | "query" | "page" | "country" | "device" | "appearance" | "branded">',
         description: 'Up to three group-by dimensions. Omit for totals over the range.',
       },
       {
@@ -132,6 +132,12 @@ export const TOOLS: Tool[] = [
         type: 'string',
         description:
           'Only this search appearance, e.g. `VIDEO` or `REVIEW_SNIPPET` (group by `appearance` to list them). GSC web search only.',
+      },
+      {
+        name: 'branded',
+        type: '"BRANDED" | "NON_BRANDED"',
+        description:
+          "Only Google's branded or non-branded totals (Search Console's `brandedClassification`, for eligible properties). GSC web search only; independent of `brand`.",
       },
       brand,
       {
@@ -715,6 +721,13 @@ export const SECRETS: Secret[] = [
     name: 'GSC_SEARCH_APPEARANCE',
     required: 'optional',
     description: 'Set to `false` to stop syncing search appearance (rich results, videos, AMP, ...). Defaults to `true`.',
+    example: 'false',
+  },
+  {
+    name: 'GSC_BRANDED',
+    required: 'optional',
+    description:
+      "Set to `false` to stop syncing Google's branded / non-branded split of web search (Search Console's `brandedClassification`, from February 21, 2026). Defaults to `true`; one call per 30 days of history.",
     example: 'false',
   },
   {
