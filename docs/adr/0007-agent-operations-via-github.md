@@ -1,6 +1,6 @@
 # 0007. Agent operations only through GitHub issues and PRs
 
-- Status: Accepted
+- Status: Superseded by [0012](0012-autonomous-agent-maintenance.md)
 - Date: 2026-11-03
 - Deciders: @noobnooc
 
