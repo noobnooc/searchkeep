@@ -26,6 +26,16 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The dashboard loads faster on every visit after the first: its script, style and font files carry
+  a content hash in their names and are now cached for good, instead of being checked again on each
+  load (a round trip through Access and the Worker for each file).
+- Settings → Checks runs its live checks of each source at the same time, so it waits for the
+  slowest one instead of all of them in turn. Google calls made at the same time share one token
+  exchange.
+- Faint text in the dashboard (captions, axis labels, hints) has more contrast, at least 4.5:1 in
+  both themes, and the site and app switchers work with the keyboard: the arrow keys, Home and End
+  move between entries, and focus returns to the switcher after a pick.
+
 - The maintenance agent now works autonomously: it picks its own issues, and merges its own and
   Dependabot pull requests once CI passes. It asks a maintainer only before dangerous operations
   (charter and ADRs, migrations and user data, secrets and auth, deployments, releases, repository
@@ -458,6 +468,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   reads `apps/cloudflare/.node-version` (`22`), which gives the latest Node.js 22.
 
 ### Fixed
+
+- A dashboard page no longer turns into an error when its background refresh after a sync fails
+  once: it keeps what it showed, which is still right, and refreshes again with the next sync. A
+  reload you ask for still shows the error.
 
 - `query_performance` grouped by `date`, `week` or `month` returned only the oldest 50 periods: a
   90-day series stopped 40 days short with no note, and MCP clients could not pass `limit` at all

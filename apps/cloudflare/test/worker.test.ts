@@ -51,7 +51,12 @@ async function makeEnv(extra: Partial<Env> = {}): Promise<Env> {
   return {
     DB: (await mf.getD1Database('DB')) as unknown as D1Database,
     ASSETS: {
-      fetch: async () => new Response('<!doctype html><title>dashboard</title>', { headers: { 'content-type': 'text/html' } }),
+      fetch: async (req: Request) =>
+        new URL(req.url).pathname === '/assets/index-abc123.js'
+          ? new Response('export {};', {
+              headers: { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=0, must-revalidate' },
+            })
+          : new Response('<!doctype html><title>dashboard</title>', { headers: { 'content-type': 'text/html' } }),
     } as unknown as Fetcher,
     ACCESS_TEAM_DOMAIN: TEAM,
     ACCESS_AUD: AUD,
@@ -141,7 +146,14 @@ describe('locked until ready', () => {
     expect(engines.totalRequests).toBe(0);
     const appearance = await call(env, '/api/performance?dimensions=appearance', { headers });
     expect(appearance.status).toBe(200);
-    expect(await (await call(env, '/', { headers })).text()).toContain('dashboard');
+    const page = await call(env, '/', { headers });
+    expect(await page.text()).toContain('dashboard');
+    expect(page.headers.get('cache-control')).toBeNull();
+    // Hashed bundles are cached for good; an unknown path under /assets/ gets the page, which is not.
+    const bundle = await call(env, '/assets/index-abc123.js', { headers });
+    expect(bundle.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect((await call(env, '/assets/gone.js', { headers })).headers.get('cache-control')).toBeNull();
+    expect((await call(env, '/assets/index-abc123.js')).headers.get('cache-control')).toBe('no-store');
     expect(await new D1Store(env.DB).getMeta(READY_FLAG_KEY)).not.toBeNull();
     const mcp = await call(env, '/mcp', {
       method: 'POST',

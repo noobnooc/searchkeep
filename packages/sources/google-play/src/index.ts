@@ -71,11 +71,22 @@ interface MetricsRow {
 export function createPlayClient(opts: PlayClientOptions): PlayClient {
   const f = opts.fetch ?? fetch;
 
+  // Calls made at the same time (the setup probes) share one token exchange. Kept per client,
+  // so per request: a Worker request must not wait on I/O that another request started.
+  let exchanging: Promise<string> | undefined;
   async function token(): Promise<string> {
     const scopes = opts.publisher ? `${PLAY_SCOPES} ${PUBLISHER_SCOPE}` : PLAY_SCOPES;
     const key = `${opts.clientEmail}|${scopes}`;
     const cached = tokenCache.get(key);
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+    exchanging ??= exchangeToken(key).finally(() => {
+      exchanging = undefined;
+    });
+    return exchanging;
+  }
+
+  async function exchangeToken(key: string): Promise<string> {
+    const scopes = opts.publisher ? `${PLAY_SCOPES} ${PUBLISHER_SCOPE}` : PLAY_SCOPES;
     let assertion: string;
     try {
       assertion = await signServiceAccountJwt(opts.clientEmail, opts.privateKey, scopes);

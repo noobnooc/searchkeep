@@ -28,6 +28,8 @@ export function resource<T>(url: () => string | null): Resource<T> {
   let loading = $state(true);
   let nonce = $state(0);
   let current: string | null = null;
+  /** The URL whose response `data` holds. */
+  let shown: string | null = null;
 
   $effect(() => {
     const u = url();
@@ -41,6 +43,7 @@ export function resource<T>(url: () => string | null): Resource<T> {
     const hit = cached<T>(u);
     if (hit) {
       data = hit.data;
+      shown = u;
       error = undefined;
       if (hit.fresh) {
         loading = false;
@@ -54,12 +57,18 @@ export function resource<T>(url: () => string | null): Resource<T> {
         if (ctrl.signal.aborted) return;
         remember(u, d);
         data = d;
+        shown = u;
         error = undefined;
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
+        // A failed background refresh of what is on screen (after a sync wrote rows) keeps it: the
+        // earlier answer to the same request is still right, only older. A new request, or a reload
+        // the user asked for, shows the error.
+        if (shown === u && data !== undefined) return;
         error = err instanceof ApiError ? err : new ApiError(0, 'unknown', (err as Error)?.message ?? 'Request failed.');
         data = undefined;
+        shown = null;
       })
       .finally(() => {
         if (!ctrl.signal.aborted) loading = false;
@@ -79,6 +88,8 @@ export function resource<T>(url: () => string | null): Resource<T> {
     },
     reload() {
       if (current) forget(current);
+      // Asked for by the user: a failure shows.
+      shown = null;
       nonce++;
     },
   };

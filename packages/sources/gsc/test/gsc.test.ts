@@ -64,6 +64,42 @@ describe('gsc', () => {
     expect(calls[1]).toContain('/sites/sc-domain%3Aacme.com/searchAnalytics/query');
   });
 
+  it('shares one token exchange between calls made at the same time', async () => {
+    clearGscTokenCache();
+    const { pem } = await pemKey();
+    let exchanges = 0;
+    const fetchMock = (async (url: string) => {
+      if (url.includes('oauth2')) {
+        exchanges++;
+        await new Promise((r) => setTimeout(r, 5));
+        return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }));
+      }
+      return new Response(JSON.stringify({ siteEntry: [] }));
+    }) as typeof fetch;
+    const gsc = createGscClient({ clientEmail: 'sa@x', privateKey: pem, fetch: fetchMock });
+    await Promise.all([gsc.listProperties(), gsc.listProperties(), gsc.listProperties()]);
+    expect(exchanges).toBe(1);
+  });
+
+  it('tries the token exchange again after a failed one', async () => {
+    clearGscTokenCache();
+    const { pem } = await pemKey();
+    let exchanges = 0;
+    const fetchMock = (async (url: string) => {
+      if (url.includes('oauth2')) {
+        exchanges++;
+        return exchanges === 1
+          ? new Response(JSON.stringify({ error: 'backend_error' }), { status: 503 })
+          : new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }));
+      }
+      return new Response(JSON.stringify({ siteEntry: [] }));
+    }) as typeof fetch;
+    const gsc = createGscClient({ clientEmail: 'sa@x', privateKey: pem, fetch: fetchMock });
+    await expect(gsc.listProperties()).rejects.toThrow(/token exchange failed/);
+    await expect(gsc.listProperties()).resolves.toEqual([]);
+    expect(exchanges).toBe(2);
+  });
+
   it('asks for other search types and filters by search appearance', async () => {
     clearGscTokenCache();
     const { pem } = await pemKey();

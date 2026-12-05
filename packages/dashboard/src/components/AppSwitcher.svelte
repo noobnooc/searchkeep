@@ -1,19 +1,20 @@
 <script lang="ts">
   // Picks the app the Apps area shows (ADR 0009).
-  import { dismissable } from '../lib/dismiss';
+  import { dismissable, optionKeys } from '../lib/dismiss';
   import { ui } from '../lib/state.svelte';
   import type { AppInfo } from '../lib/types';
   import AppIcon from './AppIcon.svelte';
   import Icon from './Icon.svelte';
 
   let open = $state(false);
+  let trigger = $state<HTMLButtonElement>();
   const app = $derived(ui.app);
   const multiple = $derived(ui.apps.length > 1);
   const stores = (a: AppInfo) => [a.appleId ? 'App Store' : '', a.playPackage ? 'Google Play' : ''].filter(Boolean).join(' · ');
 </script>
 
 <div class="switcher" {@attach dismissable(() => open, () => (open = false))}>
-  <button class="trigger" aria-haspopup="listbox" aria-expanded={open} disabled={!multiple} onclick={() => (open = !open)} title={multiple ? 'Switch app' : undefined}>
+  <button bind:this={trigger} class="trigger" aria-haspopup="listbox" aria-expanded={open} disabled={!multiple} onclick={() => (open = !open)} title={multiple ? 'Switch app' : undefined}>
     <AppIcon {app} />
     <span class="names">
       <span class="name truncate">{app?.name ?? 'No app configured'}</span>
@@ -22,15 +23,16 @@
     {#if multiple}<Icon name="chevronDown" size={14} class="chev" />{/if}
   </button>
   {#if open}
-    <ul class="pop" role="listbox" aria-label="Apps">
+    <ul class="pop" role="listbox" aria-label="Apps" {@attach optionKeys}>
       {#each ui.apps as a (a.id)}
-        <li>
+        <li role="none">
           <button
             role="option"
             aria-selected={a.id === ui.appId}
             onclick={() => {
               ui.setApp(a.id);
               open = false;
+              trigger?.focus();
             }}>
             <AppIcon app={a} size="sm" />
             <span class="names">

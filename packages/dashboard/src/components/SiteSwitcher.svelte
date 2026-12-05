@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { dismissable } from '../lib/dismiss';
+  import { dismissable, optionKeys } from '../lib/dismiss';
   import { ui } from '../lib/state.svelte';
   import Icon from './Icon.svelte';
   import SiteIcon from './SiteIcon.svelte';
 
   let open = $state(false);
+  let trigger = $state<HTMLButtonElement>();
   const site = $derived(ui.site);
   const multiple = $derived(ui.sites.length > 1);
 </script>
 
 <div class="switcher" {@attach dismissable(() => open, () => (open = false))}>
-  <button class="trigger" aria-haspopup="listbox" aria-expanded={open} disabled={!multiple} onclick={() => (open = !open)} title={multiple ? 'Switch site' : undefined}>
+  <button bind:this={trigger} class="trigger" aria-haspopup="listbox" aria-expanded={open} disabled={!multiple} onclick={() => (open = !open)} title={multiple ? 'Switch site' : undefined}>
     <SiteIcon {site} />
     <span class="names">
       <span class="domain truncate">{site?.domain ?? 'No site configured'}</span>
@@ -19,15 +20,16 @@
     {#if multiple}<Icon name="chevronDown" size={14} class="chev" />{/if}
   </button>
   {#if open}
-    <ul class="pop" role="listbox" aria-label="Sites">
+    <ul class="pop" role="listbox" aria-label="Sites" {@attach optionKeys}>
       {#each ui.sites as s (s.id)}
-        <li>
+        <li role="none">
           <button
             role="option"
             aria-selected={s.id === ui.siteId}
             onclick={() => {
               ui.setSite(s.id);
               open = false;
+              trigger?.focus();
             }}>
             <SiteIcon site={s} size="sm" />
             <span class="names">

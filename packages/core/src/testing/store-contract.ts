@@ -1864,6 +1864,61 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
           segments: false,
         });
       });
+
+      it('runs the source probes at the same time and lists their checks in order', async () => {
+        const cfg = config({
+          GSC_CLIENT_EMAIL: 'sa@x.iam.gserviceaccount.com',
+          GSC_PRIVATE_KEY: 'pk',
+          BING_API_KEY: 'b',
+          CLOUDFLARE_API_TOKEN: 'c',
+        });
+        const readiness = evaluateReadiness({
+          configured: true,
+          identityOk: true,
+          inspection: { appFound: true, managedOAuthEnabled: true, broadPolicyReasons: [] },
+        });
+        // Each probe waits until all three have started: run one after another, they would never finish.
+        let started = 0;
+        let release!: () => void;
+        const allStarted = new Promise<void>((r) => (release = r));
+        const gate = async () => {
+          if (++started === 3) release();
+          await allStarted;
+        };
+        const base = clients();
+        const c: SourceClients = {
+          ...base,
+          cloudflare: {
+            ...base.cloudflare!,
+            async verifyToken() {
+              await gate();
+              return { active: true };
+            },
+          },
+          gsc: {
+            ...base.gsc!,
+            async listProperties() {
+              await gate();
+              throw new Error('GSC is down');
+            },
+          },
+          bing: {
+            ...base.bing!,
+            async getUserSites() {
+              await gate();
+              return base.bing!.getUserSites();
+            },
+          },
+        };
+        const status = await setupStatus({ store, config: cfg, clients: c }, { readiness });
+        const probes = status.checks.filter((x) => x.id.startsWith('probe.'));
+        expect(probes.map((x) => [x.id, x.status])).toEqual([
+          ['probe.cloudflare_token', 'ok'],
+          ['probe.gsc', 'error'],
+          ['probe.bing', 'ok'],
+        ]);
+        expect(probes[1]!.detail).toContain('GSC is down');
+      });
     });
   });
   appContract(name, makeStore);
