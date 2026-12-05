@@ -882,6 +882,9 @@ export function appContract(name: string, makeStore: () => Promise<Store>): void
       const cov = await store.appCoverage('p');
       expect(cov.find((c) => c.dataset === 'search_terms')).toMatchObject({ store: 'play', firstDate: d1, lastDate: d2 });
       expect(cov.find((c) => c.dataset === 'reviews' && c.store === 'apple')).toMatchObject({ firstDate: d1 });
+      // Several apps at once, in the order asked; an app without data has no rows.
+      expect(await store.appCoverage(['nothing', 'p'])).toEqual(cov);
+      expect(await store.appCoverage([])).toEqual([]);
     });
 
     it('replaces every day a newer report covers, also days without kept rows or referrers', async () => {
