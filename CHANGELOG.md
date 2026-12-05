@@ -459,6 +459,23 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- Queries that run on every sync pass or dashboard load read far fewer rows. D1 bills rows read and
+  the free plan allows 5 million a day, and SQLite on D1 has no planner statistics, so several of
+  them read every row of a site or app:
+  - Looking for queries the brand regex has not classified yet read every query of every site on
+    every pass (96 passes a day; 9.6 million rows a day for a site with 100,000 queries). It now
+    reads only the unclassified ones: 2 rows instead of 20,000 in the new cost test.
+  - The first and last day of each dataset (`list_sites`, `list_apps`, `setup_status`, the GEO
+    funnel and the dashboard's start) read every row of the site or app, because SQLite seeks an
+    index only for a lone `MIN` or `MAX`. Each is now its own seek, in one statement per site or
+    app: 93,000 rows became 10 for a site, 80,000 became 26 for an app. `list_apps` no longer scans
+    the app tables for app ids.
+  - Apple Ads impression share found each term's newest day with a correlated subquery that walked
+    back through all earlier days for every row (5.5 million rows read for 36,000 rows of data); it
+    is now one pass over the range (37,000 rows).
+  - Trimming the sync run history read the 500 kept runs on every pass; it now reads only the runs
+    it deletes.
+
 - App Store history (downloads, purchases, download referrers) of an app stayed empty while Apple
   had made no daily instance of that report since the reports were started, which for a small app
   with no downloads or purchases on those days can take weeks or never happen. History waited for

@@ -1632,7 +1632,7 @@ export async function appAds(ctx: OpsContext, p: AppAdsParams) {
 
 /** Configured apps, which stores are connected, App Store report status and stored data. */
 export async function listApps(ctx: OpsContext) {
-  const coverage = await ctx.store.appCoverage();
+  const coverage = await ctx.store.appCoverage(ctx.config.apps.map((a) => a.id));
   const apps = await Promise.all(
     ctx.config.apps.map(async (app) => {
       const st = app.appleId ? parseJson<AscRequestState>(await ctx.store.getMeta(syncKeys.ascRequests(app.id))) : null;

@@ -287,8 +287,8 @@ export interface Store {
   queryAppChanges(q: AppChangeQuery): Promise<AppChangeRow[]>;
   /** Sales and Trends rows summed over the range. */
   queryAppSales(q: AppSalesQuery): Promise<AppSalesRow[]>;
-  /** Per app, store and dataset: first and last date. */
-  appCoverage(appId?: string): Promise<AppDataCoverage[]>;
+  /** Per app, store and dataset: first and last date. Without ids: every app with store data. */
+  appCoverage(appId?: string | readonly string[]): Promise<AppDataCoverage[]>;
   /** Latest day with store funnel data for an app (and store). */
   latestAppDate(appId: string, store?: AppStore): Promise<IsoDate | null>;
 }

@@ -933,8 +933,14 @@ export class D1Store implements Store {
   // ------------------------------------------------------------------ brand
 
   async listQueriesForBrandClassification(siteId: string, version: string, limit: number) {
+    // Runs on every sync pass. `brand_version != ?2` cannot seek the (site_id, brand_version)
+    // index and read every query of the site (D1 bills each row read); three seekable ranges
+    // read only the queries that are left.
     return this.all<{ id: number; text: string }>(
-      'SELECT id, text FROM queries WHERE site_id = ?1 AND (brand_version IS NULL OR brand_version != ?2) LIMIT ?3',
+      `SELECT id, text FROM queries WHERE site_id = ?1 AND brand_version IS NULL
+       UNION ALL SELECT id, text FROM queries WHERE site_id = ?1 AND brand_version < ?2
+       UNION ALL SELECT id, text FROM queries WHERE site_id = ?1 AND brand_version > ?2
+       LIMIT ?3`,
       siteId,
       version,
       limit,
@@ -969,8 +975,12 @@ export class D1Store implements Store {
       })
       .returning({ id: schema.syncRuns.id })
       .get();
-    // Keep the table small: drop runs older than the latest 500.
-    await this.db.prepare('DELETE FROM sync_runs WHERE id <= (SELECT id FROM sync_runs ORDER BY id DESC LIMIT 1 OFFSET 500)').run();
+    // Keep the table small: drop runs older than the latest 500. Ids only grow, so a rowid range
+    // reads just the rows it deletes (an OFFSET read the 500 kept rows on every run).
+    await this.db
+      .prepare('DELETE FROM sync_runs WHERE id <= ?1')
+      .bind(row.id - 500)
+      .run();
     return row.id;
   }
 
@@ -1266,42 +1276,43 @@ export class D1Store implements Store {
 
   async coverage(siteId?: string): Promise<DataCoverage[]> {
     const sites = siteId ? [siteId] : (await this.all<{ id: string }>('SELECT id FROM sites ORDER BY id')).map((s) => s.id);
+    if (sites.length === 0) return [];
+    // D1 bills rows read, and every statement counts against the per-invocation query limit. MIN
+    // and MAX in one SELECT read every row of the site (SQLite seeks the index only for a lone MIN
+    // or MAX), so each is its own scalar subquery, all in one statement per site. The search
+    // totals are one row per day, so counting them is cheap.
+    const edges = (name: string, table: string, filter = '') =>
+      `(SELECT MIN(date) FROM ${table} WHERE site_id = ?1${filter}) AS ${name}_first, (SELECT MAX(date) FROM ${table} WHERE site_id = ?1${filter}) AS ${name}_last`;
+    const totals = (source: SearchSource) =>
+      `${edges(source, 'search_facts', ` AND source = '${source}' AND kind = 'total'`)}, (SELECT COUNT(*) FROM search_facts WHERE site_id = ?1 AND source = '${source}' AND kind = 'total') AS ${source}_days`;
+    const sql = `SELECT ${[
+      totals('gsc'),
+      totals('bing'),
+      edges('crawl', 'ai_crawler_requests'),
+      edges('rum', 'web_analytics'),
+      edges('cites', 'ai_citations'),
+      edges('search_crawl', 'search_crawler_requests'),
+    ].join(', ')}`;
+    const results = await this.db.batch(sites.map((id) => this.db.prepare(sql).bind(id)));
     const out: DataCoverage[] = [];
-    for (const id of sites) {
-      // Every query below is an index range seek (no full scans): D1 bills rows read.
-      const [gsc, bing, crawl, rum, cites, searchCrawl] = await this.db.batch([
-        this.db
-          .prepare(
-            "SELECT MIN(date) AS first, MAX(date) AS last, COUNT(*) AS days FROM search_facts WHERE site_id = ?1 AND source = 'gsc' AND kind = 'total'",
-          )
-          .bind(id),
-        this.db
-          .prepare(
-            "SELECT MIN(date) AS first, MAX(date) AS last, COUNT(*) AS days FROM search_facts WHERE site_id = ?1 AND source = 'bing' AND kind = 'total'",
-          )
-          .bind(id),
-        this.db.prepare('SELECT MIN(date) AS first, MAX(date) AS last FROM ai_crawler_requests WHERE site_id = ?1').bind(id),
-        this.db.prepare('SELECT MIN(date) AS first, MAX(date) AS last FROM web_analytics WHERE site_id = ?1').bind(id),
-        this.db.prepare('SELECT MIN(date) AS first, MAX(date) AS last FROM ai_citations WHERE site_id = ?1').bind(id),
-        this.db.prepare('SELECT MIN(date) AS first, MAX(date) AS last FROM search_crawler_requests WHERE site_id = ?1').bind(id),
-      ]);
-      const push = (source: string, dataset: string, res: D1Result | undefined) => {
-        const r = (res?.results?.[0] ?? {}) as { first?: string | null; last?: string | null; days?: number };
+    for (const [i, id] of sites.entries()) {
+      const r = (results[i]?.results?.[0] ?? {}) as Record<string, string | number | null | undefined>;
+      const push = (source: string, dataset: string, name: string, days = false) => {
         out.push({
           siteId: id,
           source,
           dataset,
-          firstDate: r.first ?? null,
-          lastDate: r.last ?? null,
-          days: r.days === undefined ? null : Number(r.days),
+          firstDate: (r[`${name}_first`] as string | null | undefined) ?? null,
+          lastDate: (r[`${name}_last`] as string | null | undefined) ?? null,
+          days: days ? Number(r[`${name}_days`] ?? 0) : null,
         });
       };
-      push('gsc', 'search', gsc);
-      push('bing', 'search', bing);
-      push('cloudflare', 'ai_crawlers', crawl);
-      push('cloudflare', 'search_crawlers', searchCrawl);
-      push('cloudflare', 'web_analytics', rum);
-      push('import', 'ai_citations', cites);
+      push('gsc', 'search', 'gsc', true);
+      push('bing', 'search', 'bing', true);
+      push('cloudflare', 'ai_crawlers', 'crawl');
+      push('cloudflare', 'search_crawlers', 'search_crawl');
+      push('cloudflare', 'web_analytics', 'rum');
+      push('import', 'ai_citations', 'cites');
     }
     return out;
   }
@@ -2606,10 +2617,13 @@ export class D1Store implements Store {
       binds.push(q.contains.toLowerCase());
       where.push(`instr(lower(term), ?${binds.length}) > 0`);
     }
-    // The newest day of each term and storefront.
+    // The newest day of each term and storefront in the range, in one pass over it. With a single
+    // MAX(), SQLite takes the other (bare) columns from the row with that maximum. A correlated
+    // MAX(date) subquery per row walked back through every earlier day: millions of rows read.
     const rows = await this.all<Record<string, string | number | null>>(
-      `SELECT term, territory, date, low_share AS lowShare, high_share AS highShare, rank, popularity FROM app_ads_share_daily s
-       WHERE ${where.join(' AND ')} AND date = (SELECT MAX(date) FROM app_ads_share_daily x WHERE x.app_id = s.app_id AND x.term = s.term AND x.territory = s.territory AND x.date <= ?3)
+      `SELECT term, territory, MAX(date) AS date, low_share AS lowShare, high_share AS highShare, rank, popularity
+       FROM app_ads_share_daily WHERE ${where.join(' AND ')}
+       GROUP BY term, territory
        ORDER BY popularity DESC, highShare DESC, term LIMIT ${Math.max(1, Math.min(5000, Math.floor(q.limit ?? 200)))}`,
       ...binds,
     );
@@ -2722,45 +2736,65 @@ export class D1Store implements Store {
     return rows.map((r) => ({ ...r, rank: r.rank === null ? null : Number(r.rank) }));
   }
 
-  async appCoverage(appId?: string): Promise<AppDataCoverage[]> {
-    const ids = appId
-      ? [appId]
-      : (
-          await this.all<{ id: string }>(
-            'SELECT DISTINCT app_id AS id FROM app_store_daily UNION SELECT DISTINCT app_id FROM app_reviews UNION SELECT DISTINCT app_id FROM app_vitals UNION SELECT DISTINCT app_id FROM app_ratings',
-          )
-        ).map((r) => r.id);
-    const out: AppDataCoverage[] = [];
-    const datasets: Array<[string, string, boolean | AppStore]> = [
-      ['store', 'app_store_daily', true],
-      ['search_terms', 'app_search_terms', false],
-      ['referrers', 'app_referrers', true],
-      ['ratings', 'app_ratings', true],
-      ['reviews', 'app_reviews', true],
-      ['vitals', 'app_vitals', true],
-      ['subscriptions', 'app_subscriptions_daily', false],
-      ['subscription_metrics', 'app_subscription_metrics_daily', true],
-      ['products', 'app_products_daily', true],
-      ['sales', 'app_sales_daily', 'apple'],
-    ];
-    for (const id of ids) {
-      const results = await this.db.batch(
-        datasets.map(([, table, hasStore]) =>
-          this.db
-            .prepare(
-              hasStore === true
-                ? `SELECT store, MIN(date) AS first, MAX(date) AS last FROM ${table} WHERE app_id = ?1 GROUP BY store`
-                : `SELECT '${hasStore === 'apple' ? 'apple' : 'play'}' AS store, MIN(date) AS first, MAX(date) AS last FROM ${table} WHERE app_id = ?1 HAVING COUNT(*) > 0`,
+  async appCoverage(appId?: string | readonly string[]): Promise<AppDataCoverage[]> {
+    const ids =
+      appId === undefined
+        ? (
+            await this.all<{ id: string }>(
+              'SELECT DISTINCT app_id AS id FROM app_store_daily UNION SELECT DISTINCT app_id FROM app_reviews UNION SELECT DISTINCT app_id FROM app_vitals UNION SELECT DISTINCT app_id FROM app_ratings',
             )
-            .bind(id),
-        ),
-      );
-      datasets.forEach(([dataset], i) => {
-        for (const r of (results[i]?.results ?? []) as Array<{ store: AppStore; first: string | null; last: string | null }>) {
-          out.push({ appId: id, store: r.store, dataset, firstDate: r.first ?? null, lastDate: r.last ?? null });
-        }
-      });
-    }
+          ).map((r) => r.id)
+        : typeof appId === 'string'
+          ? [appId]
+          : [...appId];
+    if (ids.length === 0) return [];
+    // Datasets and the stores they hold: a table with a store column, or the one store it is for.
+    // `kinds` splits tables whose key puts a kind before the date.
+    const datasets: Array<{ dataset: string; table: string; store: 'column' | AppStore; kinds?: string[] }> = [
+      { dataset: 'store', table: 'app_store_daily', store: 'column' },
+      { dataset: 'search_terms', table: 'app_search_terms', store: 'play' },
+      { dataset: 'referrers', table: 'app_referrers', store: 'column' },
+      { dataset: 'ratings', table: 'app_ratings', store: 'column' },
+      { dataset: 'reviews', table: 'app_reviews', store: 'column' },
+      { dataset: 'vitals', table: 'app_vitals', store: 'column' },
+      { dataset: 'subscriptions', table: 'app_subscriptions_daily', store: 'play' },
+      { dataset: 'subscription_metrics', table: 'app_subscription_metrics_daily', store: 'column', kinds: ['state', 'event'] },
+      { dataset: 'products', table: 'app_products_daily', store: 'column' },
+      { dataset: 'sales', table: 'app_sales_daily', store: 'apple' },
+    ];
+    // D1 bills rows read, and every statement counts against the per-invocation query limit: every
+    // MIN and MAX is its own scalar subquery, which SQLite answers with one index seek, all in one
+    // statement per app. `MIN(date), MAX(date) ... GROUP BY store` read every row of the app.
+    const edge = (fn: 'MIN' | 'MAX', table: string, filter: string, kinds?: string[]) => {
+      const one = (f: string) => `(SELECT ${fn}(date) FROM ${table} WHERE ${f})`;
+      if (!kinds) return one(filter);
+      // The two-argument MIN/MAX is null when either side is: each falls back to the other.
+      const [a, b] = kinds.map((k) => one(`${filter} AND kind = '${k}'`));
+      return `${fn}(COALESCE(${a}, ${b}), COALESCE(${b}, ${a}))`;
+    };
+    const columns = datasets.flatMap(({ dataset, table, store, kinds }, i) =>
+      (store === 'column' ? (['apple', 'play'] as const) : [store]).map((st) => {
+        const filter = store === 'column' ? `app_id = ?1 AND store = '${st}'` : 'app_id = ?1';
+        return {
+          dataset,
+          store: st,
+          sql: `${edge('MIN', table, filter, kinds)} AS c${i}_${st}_first, ${edge('MAX', table, filter, kinds)} AS c${i}_${st}_last`,
+          key: `c${i}_${st}`,
+        };
+      }),
+    );
+    const sql = `SELECT ${columns.map((c) => c.sql).join(', ')}`;
+    const results = await this.db.batch(ids.map((id) => this.db.prepare(sql).bind(id)));
+    const out: AppDataCoverage[] = [];
+    ids.forEach((id, i) => {
+      const r = (results[i]?.results?.[0] ?? {}) as Record<string, string | null | undefined>;
+      for (const c of columns) {
+        const first = r[`${c.key}_first`] ?? null;
+        const last = r[`${c.key}_last`] ?? null;
+        if (first === null && last === null) continue;
+        out.push({ appId: id, store: c.store, dataset: c.dataset, firstDate: first, lastDate: last });
+      }
+    });
     return out;
   }
 
