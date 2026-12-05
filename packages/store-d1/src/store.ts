@@ -324,6 +324,26 @@ export class D1Store implements Store {
     await this.orm.delete(schema.meta).where(eq(schema.meta.key, key)).run();
   }
 
+  async acquireLease(name: string, holder: string, until: string, now: string): Promise<boolean> {
+    // One statement, so D1 runs it atomically: the update happens only if the stored lease has
+    // expired or is the caller's own, and RETURNING says whether a row was written.
+    const row = await this.first<{ key: string }>(
+      `INSERT INTO meta (key, value) VALUES (?1, json_object('holder', ?2, 'until', ?3))
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE json_extract(meta.value, '$.until') <= ?4 OR json_extract(meta.value, '$.holder') = ?2
+       RETURNING key`,
+      `lease:${name}`,
+      holder,
+      until,
+      now,
+    );
+    return row !== null;
+  }
+
+  async releaseLease(name: string, holder: string): Promise<void> {
+    await this.db.prepare("DELETE FROM meta WHERE key = ?1 AND json_extract(value, '$.holder') = ?2").bind(`lease:${name}`, holder).run();
+  }
+
   async listMeta(prefix: string): Promise<Record<string, string>> {
     // A primary-key range instead of LIKE: LIKE is case-insensitive and treats `_` and `%` as wildcards.
     const rows =

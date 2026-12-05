@@ -102,6 +102,12 @@ const MAX_ROWS_PER_REQUEST = 10_000;
 const MAX_ROWS_PER_RUN = 20_000;
 /** Queries whose brand flag a run (re)computes; the rest wait for the next runs. */
 const BRAND_QUERIES_PER_RUN = 4_000;
+/** Failed attempts after which a range that keeps failing with network or server errors is split anyway. */
+const TRANSIENT_FAILURES_BEFORE_SPLIT = 2;
+/** How long a pass's lease outlives its time budget: the last unit may run past the budget. */
+const LEASE_MARGIN_MS = 5 * 60_000;
+/** Lease name: one sync pass at a time (cron and "Sync now"). */
+const SYNC_LEASE = 'sync';
 /** A run still marked `running` after this long was interrupted. */
 const STALE_RUN_MS = 20 * 60_000;
 /** After a unit that wrote many rows, wait this long per row (at most 3 s) before the next one. */
@@ -138,6 +144,41 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
   const started = Date.now();
   const timeBudget = ctx.timeBudgetMs ?? 25_000;
   const pacing = ctx.pacing ?? DEFAULT_PACING;
+  const { store, config } = ctx;
+
+  // Two passes at once (the cron and "Sync now") would make the same calls twice and overwrite
+  // each other's backoff and write counts. A pass killed by the runtime leaves its lease until it
+  // expires, shortly after its time budget.
+  const holder = `${ctx.trigger}:${now.toISOString()}:${Math.random().toString(36).slice(2, 10)}`;
+  const leaseUntil = new Date(nowMs + timeBudget + LEASE_MARGIN_MS).toISOString();
+  if (!(await store.acquireLease(SYNC_LEASE, holder, leaseUntil, now.toISOString()))) {
+    return {
+      startedAt: now.toISOString(),
+      finishedAt: new Date().toISOString(),
+      trigger: ctx.trigger,
+      status: 'skipped',
+      rowsWritten: 0,
+      message: 'Another sync pass is running right now; this one did nothing. It continues on its own.',
+    };
+  }
+  try {
+    return await runSyncPass(ctx, { now, nowMs, today, started, timeBudget, pacing });
+  } finally {
+    await store.releaseLease(SYNC_LEASE, holder).catch(() => undefined);
+  }
+}
+
+async function runSyncPass(
+  ctx: SyncContext,
+  {
+    now,
+    nowMs,
+    today,
+    started,
+    timeBudget,
+    pacing,
+  }: { now: Date; nowMs: number; today: IsoDate; started: number; timeBudget: number; pacing: Partial<Record<SourceId, number>> },
+): Promise<SyncRunRecord> {
   const { store, config } = ctx;
 
   await store.syncSites(config.sites);
@@ -355,13 +396,16 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
             continue;
           }
           failedTasks.add(taskKey);
+          const key = taskBackoffKey(unit.task, unit.siteId);
           // A range the API refuses (too wide for its plan, for one) is first retried as smaller ranges.
-          if (unit.shrink && (await unit.shrink())) {
+          // A network error, timeout or server error says nothing about the range: shorter ranges stay
+          // shorter for good and cost more calls, so only a task that keeps failing that way is split.
+          const transient = err instanceof SourceError && (err.status === 0 || err.status >= 500);
+          if (unit.shrink && (!transient || (backoff[key]?.failures ?? 0) >= TRANSIENT_FAILURES_BEFORE_SPLIT) && (await unit.shrink())) {
             record(unit, 'skipped', 0, `Asking for shorter ranges next run after: ${message}`);
             continue;
           }
           record(unit, 'error', 0, message);
-          const key = taskBackoffKey(unit.task, unit.siteId);
           const failures = (backoff[key]?.failures ?? 0) + 1;
           backoff[key] = { until: new Date(nowMs + errorDelay(failures)).toISOString(), failures, reason: message };
           backoffDirty = true;

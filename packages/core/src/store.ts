@@ -109,6 +109,14 @@ export interface Store {
   getMeta(key: string): Promise<string | null>;
   setMeta(key: string, value: string): Promise<void>;
   deleteMeta(key: string): Promise<void>;
+  /**
+   * Takes the lease `name` for `holder` until `until` (ISO time), unless another holder's lease is
+   * still valid at `now`; returns whether `holder` holds it now. Atomic: of two concurrent callers,
+   * only one gets it. Keeps the cron and "Sync now" from running a sync pass at the same time.
+   */
+  acquireLease(name: string, holder: string, until: string, now: string): Promise<boolean>;
+  /** Gives the lease `name` up, if `holder` holds it. */
+  releaseLease(name: string, holder: string): Promise<void>;
   /** Every metadata entry whose key starts with `prefix` (sync cursors, for progress reports). */
   listMeta(prefix: string): Promise<Record<string, string>>;
 

@@ -8,6 +8,9 @@
  * logged or put into error messages.
  */
 import {
+  DOWNLOAD_TIMEOUT_MS,
+  isTimeout,
+  networkError,
   readDelimited,
   requestJson,
   SourceError,
@@ -239,9 +242,9 @@ export function createAscClient(opts: AscClientOptions): AscClient {
       let res: Response;
       try {
         // A presigned URL: no Authorization header, and never logged.
-        res = await f(segment.url);
+        res = await f(segment.url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
       } catch (err) {
-        throw new SourceError('asc', 0, `report segment download failed (${err instanceof Error ? err.name : 'network error'})`);
+        throw networkError('asc', err, 'report segment download failed');
       }
       if (!res.ok || !res.body) {
         await res.body?.cancel().catch(() => undefined);
@@ -249,7 +252,12 @@ export function createAscClient(opts: AscClientOptions): AscClient {
           rateLimited: res.status === 429,
         });
       }
-      return readDelimited(res.body, onRow);
+      try {
+        return await readDelimited(res.body, onRow);
+      } catch (err) {
+        if (isTimeout(err)) throw networkError('asc', err, 'report segment download failed');
+        throw err;
+      }
     },
 
     async salesReport(vendorNumber, date, onRow: (row: DelimitedRow) => void) {
@@ -264,9 +272,10 @@ export function createAscClient(opts: AscClientOptions): AscClient {
       try {
         res = await f(`${ASC_API}/v1/salesReports?${qs.toString()}`, {
           headers: { authorization: `Bearer ${await token()}`, accept: 'application/a-gzip, application/json' },
+          signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
         });
       } catch (err) {
-        throw new SourceError('asc', 0, `sales report download failed (${err instanceof Error ? err.name : 'network error'})`);
+        throw networkError('asc', err, 'sales report download failed');
       }
       // No sales that day, or the day's report is not out yet.
       if (res.status === 404) {
@@ -277,7 +286,12 @@ export function createAscClient(opts: AscClientOptions): AscClient {
         const text = await res.text().catch(() => '');
         throw new SourceError('asc', res.status, `sales report: ${describe(res.status, text)}`, { rateLimited: res.status === 429 });
       }
-      return readDelimited(res.body, onRow);
+      try {
+        return await readDelimited(res.body, onRow);
+      } catch (err) {
+        if (isTimeout(err)) throw networkError('asc', err, 'sales report download failed');
+        throw err;
+      }
     },
 
     async listingSnapshot(appleId) {

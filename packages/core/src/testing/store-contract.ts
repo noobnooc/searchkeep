@@ -1024,6 +1024,33 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect(await store.listQueriesForBrandClassification('acme', brandRegexFor(cfg, cfg.sites[0]!) ?? '', 10)).not.toEqual([]);
       });
 
+      it('runs one sync pass at a time', async () => {
+        const at = '2026-10-20T04:00:00.000Z';
+        const later = '2026-10-20T04:10:00.000Z';
+        expect(await store.acquireLease('sync', 'a', '2026-10-20T04:07:00.000Z', at)).toBe(true);
+        expect(await store.acquireLease('sync', 'b', '2026-10-20T04:07:00.000Z', at)).toBe(false);
+        // The holder may extend its own lease; anyone may take one that expired.
+        expect(await store.acquireLease('sync', 'a', '2026-10-20T04:08:00.000Z', at)).toBe(true);
+        expect(await store.acquireLease('sync', 'b', '2026-10-20T04:17:00.000Z', later)).toBe(true);
+        // Only the holder releases it.
+        await store.releaseLease('sync', 'a');
+        expect(await store.acquireLease('sync', 'c', '2026-10-20T04:17:00.000Z', later)).toBe(false);
+        await store.releaseLease('sync', 'b');
+
+        // A pass that finds another one running does nothing; once that one is done, passes run again.
+        expect(await store.acquireLease('sync', 'other', '2026-10-20T04:07:00.000Z', NOW.toISOString())).toBe(true);
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '0' });
+        const blocked = await sync(store, { config: cfg, clients: clients(), trigger: 'manual', now: NOW });
+        expect(blocked).toMatchObject({ status: 'skipped', rowsWritten: 0 });
+        expect(blocked.message).toMatch(/Another sync pass is running/);
+        expect(await store.latestDate('acme', 'gsc')).toBeNull();
+        await store.releaseLease('sync', 'other');
+        const run = await sync(store, { config: cfg, clients: clients(), trigger: 'manual', now: NOW });
+        expect(run.rowsWritten).toBeGreaterThan(0);
+        // The pass gave its lease back.
+        expect(await store.acquireLease('sync', 'next', '2026-10-20T04:07:00.000Z', NOW.toISOString())).toBe(true);
+      });
+
       it('records failures without stopping other sources', async () => {
         const c = clients();
         c.bing!.getQueryStats = async () => {
@@ -1212,6 +1239,38 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
           lastDate: '2026-10-19',
         });
         expect(await store.getMeta(syncKeys.backoff)).toBeNull();
+      });
+
+      it('keeps the range length after a network or server error, and splits only a range that keeps failing', async () => {
+        const c = clients();
+        const crawl = c.cloudflare!.crawlerRequests.bind(c.cloudflare);
+        let failures = 1;
+        c.cloudflare!.crawlerRequests = async (zone, range, patterns) => {
+          if (failures > 0 && daysOf(range.start, range.end).length > 1) {
+            failures--;
+            throw new SourceError('cloudflare', 503, 'HTTP 503');
+          }
+          return crawl(zone, range, patterns);
+        };
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '0' }, [
+          { id: 'acme', domain: 'acme.com', cloudflareZoneId: 'zone1' },
+        ]);
+        const first = await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW });
+        expect(first.details!.some((d) => d.status === 'error')).toBe(true);
+        expect(await store.getMeta('cf:crawlers:chunk:acme')).toBeNull();
+        await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW });
+        expect(await store.getMeta('cf:crawlers:chunk:acme')).toBeNull();
+        expect((await store.coverage('acme')).find((x) => x.dataset === 'ai_crawlers')).toMatchObject({ firstDate: '2026-09-20' });
+
+        // A range that fails the same way on every attempt is split after the second failure.
+        failures = Infinity;
+        await store.deleteMeta('cf:crawlers:from:acme');
+        await store.deleteMeta('cf:crawlers:acme');
+        await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW });
+        await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW });
+        expect(await store.getMeta('cf:crawlers:chunk:acme')).toBeNull();
+        await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW });
+        expect(Number(await store.getMeta('cf:crawlers:chunk:acme'))).toBeLessThan(30);
       });
 
       it('splits a range that needs more calls than one run allows, so it can finish', async () => {

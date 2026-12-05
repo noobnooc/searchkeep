@@ -4,6 +4,8 @@
  * the site's own sitemaps (plain GET) for the index coverage snapshot.
  */
 import {
+  API_TIMEOUT_MS,
+  networkError,
   requestJson,
   SourceError,
   type GscClient,
@@ -87,12 +89,19 @@ export function createGscClient(opts: GscClientOptions): GscClient {
     const cached = tokenCache.get(key);
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
     const assertion = await signServiceAccountJwt(opts.clientEmail, opts.privateKey, scope);
-    const res = await f(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
-    });
-    const text = await res.text();
+    let res: Response;
+    let text: string;
+    try {
+      res = await f(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      });
+      text = await res.text();
+    } catch (err) {
+      throw networkError('gsc', err, 'token exchange failed');
+    }
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;
       try {

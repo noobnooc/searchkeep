@@ -459,6 +459,20 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- A network error, time-out or server error (HTTP 5xx) no longer makes the sync ask for shorter
+  date ranges for good. Each such error split the range (30 days became 9 after one HTTP 503), and
+  ranges never grow back, so a few passing errors made history need many more calls. The range is
+  now split only when the API refuses it, or when the same range fails three times in a row.
+- Calls to the APIs, token exchanges, report downloads and your own sitemaps now have time limits
+  (60 seconds; 2 minutes for report downloads). Workers' fetch has none, so a stalled upstream held a
+  sync pass, and "Sync now", until the runtime ended it.
+- The cron and "Sync now" no longer run a sync pass at the same time. Both made the same calls and
+  the last to finish overwrote the other's rate-limit pauses and daily write count. A pass now holds
+  a lease in D1; one that finds another running does nothing and says so.
+- App Store report files (tab-separated and unquoted) lost every row after a value containing a
+  double quote, such as an in-app purchase named `12" Ruler`: the reader took the quote as the start
+  of a quoted field. Quotes now count only at the start of a field, as when the row is split.
+
 - The daily write budget (`SYNC_DAILY_WRITE_BUDGET`) now counts rows the way D1 bills them. It
   counted the rows a write changed, but D1 bills every index entry too: one new Search Console row
   costs 4 billed rows, so a day that stopped history at the default 80,000 had really written about
