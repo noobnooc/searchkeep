@@ -3,7 +3,7 @@ export const SITE = {
   origin: 'https://searchkeep.dev',
   tagline: 'Your search data, kept.',
   description:
-    'Self-hosted SEO & GEO analytics that runs in your own Cloudflare account. Connect Google Search Console, Bing Webmaster Tools and Cloudflare, see which pages AI crawlers read, cite and send clicks to, and ask about it over MCP.',
+    'Self-hosted SEO & GEO analytics that runs in your own Cloudflare account. Connect Google Search Console, Bing Webmaster Tools and Cloudflare, see which pages AI crawlers read, cite and send clicks to, keep your App Store and Google Play data beside it, and ask about it over MCP.',
   repo: 'https://github.com/noobnooc/searchkeep',
   license: 'MIT',
   version: '0.1.0',

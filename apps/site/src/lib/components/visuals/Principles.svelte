@@ -1,7 +1,7 @@
 <script lang="ts">
   // The four principles, each shown as a small picture of what it means in practice.
   import Icon from '../Icon.svelte';
-  import { PRINCIPLES } from '../../content';
+  import { PRINCIPLES, READ_ONLY_TOOLS, TOOLS } from '../../content';
 
   const [own, readOnly, free, upgrade] = PRINCIPLES as [
     (typeof PRINCIPLES)[number],
@@ -9,6 +9,7 @@
     (typeof PRINCIPLES)[number],
     (typeof PRINCIPLES)[number],
   ];
+  const writeTools = TOOLS.filter((t) => !t.readOnly).map((t) => t.name);
 </script>
 
 <ul class="principles">
@@ -28,13 +29,15 @@
   <li class="card">
     <div class="pic ro" aria-hidden="true">
       <div class="reads">
-        {#each Array.from({ length: 12 }) as _, i (i)}<span></span>{/each}
-        <em>12 read</em>
+        {#each READ_ONLY_TOOLS as t (t.name)}<span></span>{/each}
+        <em>{READ_ONLY_TOOLS.length} read</em>
       </div>
-      <div class="write">
-        <code>submit_sitemap</code>
-        <span class="switch"><span></span></span>
-      </div>
+      {#each writeTools as name (name)}
+        <div class="write">
+          <code>{name}</code>
+          <span class="switch"><span></span></span>
+        </div>
+      {/each}
     </div>
     <h3>{readOnly.title}</h3>
   </li>
@@ -171,17 +174,18 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    gap: 6px;
   }
   .reads {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
   }
   .reads span {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
     background: var(--text-4);
   }
   .reads em {
@@ -196,7 +200,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 4px 10px;
     border: 1px dashed var(--line-2);
     border-radius: 8px;
   }
