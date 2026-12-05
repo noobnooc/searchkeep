@@ -917,6 +917,13 @@ app.all('*', async (c) => {
   }
   const res = await c.env.ASSETS.fetch(c.req.raw);
   const headers = new Headers(res.headers);
+  // Vite names every file under /assets/ by a hash of its content, so a copy never goes stale.
+  // Served with the default `max-age=0, must-revalidate`, each one was revalidated on every load,
+  // a round trip through Access and this Worker. Pages (index.html, also the fallback for an
+  // unknown path) keep the default, so a new deploy shows on the next load.
+  const isPage = (headers.get('content-type') ?? '').startsWith('text/html');
+  if ((res.ok || res.status === 304) && !isPage && new URL(c.req.url).pathname.startsWith('/assets/'))
+    headers.set('cache-control', 'private, max-age=31536000, immutable');
   headers.set('x-robots-tag', 'noindex, nofollow');
   headers.set('x-frame-options', 'DENY');
   headers.set('referrer-policy', 'no-referrer');

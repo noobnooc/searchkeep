@@ -70,10 +70,11 @@
   --border-2: rgba(255, 255, 255, 0.11);
   --border-3: rgba(255, 255, 255, 0.18);
 
+  /* Every text tier keeps at least 4.5:1 (WCAG AA) on the page and card backgrounds. */
   --text: #f3f4f6;
   --text-2: #b4b8bf;
   --text-3: #8a9099;
-  --text-4: #646a73;
+  --text-4: #7d838d;
 
   /* Signal #ff5b1f is the dot; accent text is Flare #ff7a45. Primary buttons are white on dark. */
   --signal: #ff5b1f;
@@ -136,7 +137,7 @@
     --text: #0b0c0e;
     --text-2: #3d424a;
     --text-3: #5b616b;
-    --text-4: #7d838d;
+    --text-4: #686e77;
     --accent: #c2410c;
     --accent-text: #c2410c;
     --accent-fill: #0b0c0e;
@@ -189,7 +190,7 @@
   --text: #0b0c0e;
   --text-2: #3d424a;
   --text-3: #5b616b;
-  --text-4: #7d838d;
+  --text-4: #686e77;
   --accent: #c2410c;
   --accent-text: #c2410c;
   --accent-fill: #0b0c0e;

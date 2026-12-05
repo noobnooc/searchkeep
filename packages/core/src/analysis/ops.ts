@@ -317,18 +317,26 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
   }
 
   if (p.probe !== false) {
-    const probe = async (id: string, label: string, fn: () => Promise<SetupCheck['status'] | [SetupCheck['status'], string]>) => {
-      try {
-        const res = await fn();
-        const [status, detail] = Array.isArray(res) ? res : [res, undefined];
-        add({ id, label, status, ...(detail ? { detail } : {}) });
-      } catch (err) {
-        add({ id, label, status: 'error', detail: safeMessage(err) });
-      }
+    // The probes call different APIs and do not depend on each other: they run at the same time,
+    // so the Settings page waits for the slowest one instead of the sum (a dozen calls of up to
+    // a few seconds each). Their checks keep this order.
+    const probes: Array<Promise<SetupCheck>> = [];
+    const probe = (id: string, label: string, fn: () => Promise<SetupCheck['status'] | [SetupCheck['status'], string]>) => {
+      probes.push(
+        (async (): Promise<SetupCheck> => {
+          try {
+            const res = await fn();
+            const [status, detail] = Array.isArray(res) ? res : [res, undefined];
+            return { id, label, status, ...(detail ? { detail } : {}) };
+          } catch (err) {
+            return { id, label, status: 'error', detail: safeMessage(err) };
+          }
+        })(),
+      );
     };
     const { gsc, bing, cloudflare, asc, play } = ctx.clients;
     if (asc && anyApple) {
-      await probe('probe.asc', 'App Store Connect key can see each app', async () => {
+      probe('probe.asc', 'App Store Connect key can see each app', async () => {
         const apps = await asc.listApps();
         const missing = config.apps.filter((a) => a.appleId && !apps.some((x) => x.id === a.appleId));
         if (missing.length)
@@ -337,7 +345,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (asc?.listingSnapshot && anyApple) {
-      await probe('probe.asc_metadata', 'App Store Connect key can read app versions and listings', async () => {
+      probe('probe.asc_metadata', 'App Store Connect key can read app versions and listings', async () => {
         const app = config.apps.find((a) => a.appleId)!;
         try {
           await asc.listingSnapshot!(app.appleId!);
@@ -353,7 +361,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (play && anyPlay && config.play.clientEmail && config.play.privateKey) {
-      await probe('probe.play_vitals', 'Service account can read Google Play crash and ANR rates', async () => {
+      probe('probe.play_vitals', 'Service account can read Google Play crash and ANR rates', async () => {
         const app = config.apps.find((a) => a.playPackage)!;
         const today = toIsoDate(ctx.now ? ctx.now() : new Date());
         try {
@@ -375,7 +383,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (play && anyPlay && config.play.reviewsApi) {
-      await probe('probe.play_reviews', 'Service account can read Google Play reviews (PLAY_REVIEWS_API)', async () => {
+      probe('probe.play_reviews', 'Service account can read Google Play reviews (PLAY_REVIEWS_API)', async () => {
         const app = config.apps.find((a) => a.playPackage)!;
         if (!play.listReviews) return ['warn', 'This deployment does not read Google Play reviews through the API.'];
         try {
@@ -392,7 +400,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (play && anyPlay && config.play.metadata) {
-      await probe('probe.play_metadata', 'Service account can read Google Play store listings (PLAY_METADATA)', async () => {
+      probe('probe.play_metadata', 'Service account can read Google Play store listings (PLAY_METADATA)', async () => {
         const app = config.apps.find((a) => a.playPackage)!;
         if (!play.listingSnapshot) return ['warn', 'This deployment does not read Google Play store listings.'];
         try {
@@ -410,7 +418,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
     }
     if (ctx.clients.appleAds && anyApple) {
       const ads = ctx.clients.appleAds;
-      await probe('probe.apple_ads', 'Apple Ads credentials work and are read-only', async () => {
+      probe('probe.apple_ads', 'Apple Ads credentials work and are read-only', async () => {
         try {
           const accounts = await ads.accounts();
           if (accounts.length === 0)
@@ -436,7 +444,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (asc?.salesReport && anyApple && config.asc.vendorNumber) {
-      await probe('probe.asc_sales', 'App Store Connect key can read Sales and Trends', async () => {
+      probe('probe.asc_sales', 'App Store Connect key can read Sales and Trends', async () => {
         const day = addDays(toIsoDate(ctx.now ? ctx.now() : new Date()), -3);
         try {
           await asc.salesReport!(config.asc.vendorNumber!, day, () => undefined);
@@ -454,7 +462,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (play && anyPlay && config.play.bucket) {
-      await probe('probe.play', 'Service account can read the Play Console reports', async () => {
+      probe('probe.play', 'Service account can read the Play Console reports', async () => {
         const pkg = config.apps.find((a) => a.playPackage)!.playPackage!;
         const files = await play.listObjects(config.play.bucket!, `stats/installs/installs_${pkg}_`);
         if (files.length === 0)
@@ -466,7 +474,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
       // Revenue and subscriptions (ADR 0010) need "View financial data"; the rest works without it.
       // Any account with access to the bucket can list the financial files: only reading one tells.
-      await probe('probe.play_finance', 'Service account can read Google Play revenue and subscriptions', async () => {
+      probe('probe.play_finance', 'Service account can read Google Play revenue and subscriptions', async () => {
         const denied: [SetupCheck['status'], string] = [
           'warn',
           `Google Play revenue and subscriptions stay empty: in the Play Console → Users and permissions → ${config.play.clientEmail ?? 'the service account'}, turn on "View financial data, orders and cancellation survey responses" under Account permissions. Everything else syncs without it.`,
@@ -485,13 +493,13 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (cloudflare) {
-      await probe('probe.cloudflare_token', 'Cloudflare API token is active', async () => {
+      probe('probe.cloudflare_token', 'Cloudflare API token is active', async () => {
         const v = await cloudflare.verifyToken();
         return v.active ? 'ok' : ['error', v.message ?? 'Token is not active.'];
       });
     }
     if (gsc && anyGsc) {
-      await probe('probe.gsc', 'Service account can read each GSC property', async () => {
+      probe('probe.gsc', 'Service account can read each GSC property', async () => {
         const props = await gsc.listProperties();
         const missing = config.sites.filter((s) => s.gscProperty && !props.some((x) => x.siteUrl === s.gscProperty));
         if (missing.length)
@@ -503,7 +511,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
       });
     }
     if (bing && anyBing) {
-      await probe('probe.bing', 'Bing API key can read each site', async () => {
+      probe('probe.bing', 'Bing API key can read each site', async () => {
         const sites = await bing.getUserSites();
         const norm = (u: string) => u.toLowerCase().replace(/\/+$/, '');
         const missing = config.sites.filter((s) => s.bingSiteUrl && !sites.some((x) => norm(x.url) === norm(s.bingSiteUrl!)));
@@ -511,6 +519,7 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
         return 'ok';
       });
     }
+    for (const check of await Promise.all(probes)) add(check);
   }
 
   const runs = await ctx.store.listSyncRuns(5);
