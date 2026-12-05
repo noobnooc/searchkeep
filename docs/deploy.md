@@ -981,7 +981,8 @@ How the sync works:
   happens on three attempts in a row. The per-day limit `GSC_ROWS_PER_DAY` applies as before.
 - **One pass at a time:** a pass holds a lease in D1 while it runs. "Sync now" while the cron's pass
   runs (or the other way round) does nothing and says "Another sync pass is running"; the running pass
-  continues. Every call to an API has a time limit (60 seconds, 2 minutes for report downloads), so
+  continues. A pass the runtime stopped keeps the lease for at most 14 minutes, so the next cron pass
+  runs as usual. Every call to an API has a time limit (60 seconds, 2 minutes for report downloads), so
   a stalled upstream cannot hold a pass.
 - **The latest days first, for every site:** GSC re-pulls the last 4 days (its data lags 2–3 days)
   and fills gaps of up to 30 days; the GSC sitemap snapshot and Bing (traffic, queries, pages, crawl

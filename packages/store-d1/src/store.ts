@@ -2805,12 +2805,15 @@ export class D1Store implements Store {
     if (ids.length === 0) return [];
     // Datasets and the stores they hold: a table with a store column, or the one store it is for.
     // `kinds` splits tables whose key puts a kind before the date.
-    const datasets: Array<{ dataset: string; table: string; store: 'column' | AppStore; kinds?: string[] }> = [
+    // `byId`: the key is (app_id, store, id) and the date index (app_id, date) has no store, so MIN
+    // and MAX for a store the app has no rows in would walk the whole index: an EXISTS on the key
+    // asks first.
+    const datasets: Array<{ dataset: string; table: string; store: 'column' | AppStore; kinds?: string[]; byId?: true }> = [
       { dataset: 'store', table: 'app_store_daily', store: 'column' },
       { dataset: 'search_terms', table: 'app_search_terms', store: 'play' },
       { dataset: 'referrers', table: 'app_referrers', store: 'column' },
       { dataset: 'ratings', table: 'app_ratings', store: 'column' },
-      { dataset: 'reviews', table: 'app_reviews', store: 'column' },
+      { dataset: 'reviews', table: 'app_reviews', store: 'column', byId: true },
       { dataset: 'vitals', table: 'app_vitals', store: 'column' },
       { dataset: 'subscriptions', table: 'app_subscriptions_daily', store: 'play' },
       { dataset: 'subscription_metrics', table: 'app_subscription_metrics_daily', store: 'column', kinds: ['state', 'event'] },
@@ -2827,13 +2830,14 @@ export class D1Store implements Store {
       const [a, b] = kinds.map((k) => one(`${filter} AND kind = '${k}'`));
       return `${fn}(COALESCE(${a}, ${b}), COALESCE(${b}, ${a}))`;
     };
-    const columns = datasets.flatMap(({ dataset, table, store, kinds }, i) =>
+    const columns = datasets.flatMap(({ dataset, table, store, kinds, byId }, i) =>
       (store === 'column' ? (['apple', 'play'] as const) : [store]).map((st) => {
         const filter = store === 'column' ? `app_id = ?1 AND store = '${st}'` : 'app_id = ?1';
+        const guard = (e: string) => (byId ? `CASE WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${filter}) THEN ${e} END` : e);
         return {
           dataset,
           store: st,
-          sql: `${edge('MIN', table, filter, kinds)} AS c${i}_${st}_first, ${edge('MAX', table, filter, kinds)} AS c${i}_${st}_last`,
+          sql: `${guard(edge('MIN', table, filter, kinds))} AS c${i}_${st}_first, ${guard(edge('MAX', table, filter, kinds))} AS c${i}_${st}_last`,
           key: `c${i}_${st}`,
         };
       }),

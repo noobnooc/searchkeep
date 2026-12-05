@@ -1049,6 +1049,17 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect(run.rowsWritten).toBeGreaterThan(0);
         // The pass gave its lease back.
         expect(await store.acquireLease('sync', 'next', '2026-10-20T04:07:00.000Z', NOW.toISOString())).toBe(true);
+        await store.releaseLease('sync', 'next');
+
+        // A pass the runtime stopped never gives its lease back. Its last unit may have run long past
+        // the time budget, so the lease holds for 14 minutes, and the next cron pass still runs.
+        const killed = Object.create(store) as Store;
+        killed.releaseLease = async () => undefined;
+        const minutes = (m: number) => new Date(NOW.getTime() + m * 60_000);
+        await sync(killed, { config: cfg, clients: clients(), trigger: 'manual', now: NOW });
+        const held = /Another sync pass is running/;
+        expect((await sync(store, { config: cfg, clients: clients(), trigger: 'manual', now: minutes(13) })).message).toMatch(held);
+        expect((await sync(store, { config: cfg, clients: clients(), trigger: 'cron', now: minutes(15) })).message ?? '').not.toMatch(held);
       });
 
       it('records failures without stopping other sources', async () => {

@@ -441,6 +441,17 @@ describe('geoFunnel', () => {
     expect(s.notes).toContain(
       'Search Console data ends on 2026-10-01, before the window does (2026-10-28): that step is short for the last days.',
     );
+
+    // Only the stale step is left out: the steps still syncing end on the same day.
+    const oneStale = {
+      ...store,
+      coverage: async () => [
+        cov('search', 'gsc', '2026-10-25'),
+        cov('ai_crawlers', 'cloudflare', '2026-10-28'),
+        cov('web_analytics', 'cloudflare', '2026-10-01'),
+      ],
+    } as unknown as Store;
+    expect((await geoFunnel({ ...ctx, store: oneStale }, {})).range.end).toBe('2026-10-25');
   });
 });
 
@@ -470,6 +481,11 @@ describe('queryPerformance', () => {
     expect((await queryPerformance(ctx, { ...range, dimensions: ['query'] })).notes.some((n) => n.startsWith('Only the first 50'))).toBe(
       true,
     );
+  });
+
+  it('caps a long series without a limit at 3660 rows', async () => {
+    await queryPerformance(ctx, { start: '2010-01-01', end: '2026-10-29', dimensions: ['date'] });
+    expect(asked).toBe(3661);
   });
 
   it('rejects a country code Search Console does not use', async () => {
