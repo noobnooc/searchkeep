@@ -77,8 +77,8 @@
   <li>
     <strong>Then history, for all sites at once.</strong> Search Console back 16 months
     (<code>GSC_BACKFILL_MONTHS</code>; 3 months for the segments), AI and search engine crawler requests back 30 days
-    and Web Analytics back 90 days, newest day first across all sites. History stops for the day when it has written <code>SYNC_DAILY_WRITE_BUDGET</code> rows (80,000 by
-    default, under D1 Free’s 100,000 rows written per day), so on the free plan sites with a lot of data take days.
+    and Web Analytics back 90 days, newest day first across all sites. History stops for the day when the day’s writes reach <code>SYNC_DAILY_WRITE_BUDGET</code> rows as D1 bills them,
+    index entries included (80,000 by default, under D1 Free’s 100,000 rows written per day), so on the free plan sites with a lot of data take days.
   </li>
   <li>
     <strong>Index coverage with the calls left over.</strong> Once a day the URLs of the sitemaps Search Console knows

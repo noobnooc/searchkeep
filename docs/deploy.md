@@ -99,7 +99,7 @@ are never shown, which is expected.
 | `ENABLE_WRITES`           | optional | 14          | `true` to enable `submit_sitemap` (GSC **Full** permission) and `reply_review` (a reply key or Play permission)                                                                  |
 | `GSC_ROWS_PER_DAY`        | optional | 14          | Max query × page rows stored per day from GSC, 100–100000. Default `2500`                                                                                                        |
 | `GSC_BACKFILL_MONTHS`     | optional | 14          | Months of GSC history to backfill, 0–16. Default `16`                                                                                                                            |
-| `SYNC_DAILY_WRITE_BUDGET` | optional | 14          | Max rows history (GSC backfill, Cloudflare lookback) writes per UTC day. Default `80000` (D1 Free allows 100000)                                                                 |
+| `SYNC_DAILY_WRITE_BUDGET` | optional | 14          | Rows written per UTC day (as D1 bills them) after which history (GSC backfill, Cloudflare lookback) waits. Default `80000` (D1 Free allows 100000)                               |
 | `SYNC_MAX_CALLS_PER_RUN`  | optional | 14          | Max outbound API calls per sync pass, 5–900. Default `35` (Workers Free allows 50); on Workers Paid use `100` or more                                                            |
 | `GSC_SEARCH_TYPES`        | optional | 14          | Search Console search types synced besides web search. Default `image,video,news,discover,googleNews`; add `webMultimodal` for Google Lens and Circle to Search; `none` for none |
 | `GSC_SEARCH_APPEARANCE`   | optional | 14          | `false` to stop syncing search appearance (rich results, videos, ...). Default `true`                                                                                            |
@@ -969,8 +969,9 @@ does whatever sync work is due. To start right away instead of waiting for the n
 How the sync works:
 
 - Each pass does only what fits its budgets (`SYNC_MAX_CALLS_PER_RUN` API calls, a time budget, and
-  `SYNC_DAILY_WRITE_BUDGET` rows per UTC day for history), keeps its progress in D1 and resumes on
-  the next pass. A run with status `partial` and "continues next run" is normal.
+  `SYNC_DAILY_WRITE_BUDGET` rows written per UTC day before history waits, counted as D1 bills them:
+  every index entry is a row, so one new Search Console row costs about 4), keeps its progress in D1
+  and resumes on the next pass. A run with status `partial` and "continues next run" is normal.
 - **Many days per request:** Search Console and Cloudflare answer for a date range with one row per
   day, so one request covers up to 30 days of Search Console, 30 days of AI crawler requests or 90
   days of Web Analytics. A day without Search Console data costs nothing extra; a range with more
@@ -1233,8 +1234,8 @@ an image (HTTP 200); a 404 means neither source had an icon.
 - Open **Settings** → **Sync** in the dashboard (or `setup_status` → `syncProgress`): it
   shows for each site and dataset how far back the data goes, and which sources are paused or
   failing, with the error and the time of the next retry.
-- History writes up to `SYNC_DAILY_WRITE_BUDGET` rows per UTC day (80,000 by default, under D1
-  Free's 100,000), so sites with a lot of data take days. That is expected. With many sites, or on
+- History stops for the day once the day's writes reach `SYNC_DAILY_WRITE_BUDGET` rows as D1 bills
+  them (80,000 by default, under D1 Free's 100,000), so sites with a lot of data take days. That is expected. With many sites, or on
   Workers Paid, raising `SYNC_MAX_CALLS_PER_RUN` and `SYNC_DAILY_WRITE_BUDGET` (step 14) speeds
   things up.
 - "Bing is paused until ... (rate limited)" means Bing refused a call. The other sources keep

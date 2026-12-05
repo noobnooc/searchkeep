@@ -97,6 +97,13 @@ export interface Store {
    * request is wrong. The sync then stops for this run instead of failing a task.
    */
   isBusy?(err: unknown): boolean;
+  /**
+   * Rows the database has billed as written by this store instance so far, index entries
+   * included (D1 bills a new row in a table with two indexes as 3 or more). The sync counts its
+   * daily write budget with it; stores that cannot tell leave it out, and the sync counts the rows
+   * the write methods return instead.
+   */
+  billedRowsWritten?(): number;
 
   // ---- key/value metadata -------------------------------------------------
   getMeta(key: string): Promise<string | null>;

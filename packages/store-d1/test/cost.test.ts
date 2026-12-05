@@ -129,4 +129,58 @@ describe('D1 cost', () => {
     expect((await d1.prepare('SELECT COUNT(*) AS n FROM sync_runs').first<{ n: number }>())?.n).toBe(500);
     expect(cost.rowsRead - reset).toBeLessThan(20);
   });
+
+  it('reports the rows D1 bills as written, index entries included', async () => {
+    const store = new D1Store(await freshD1());
+    const before = store.billedRowsWritten();
+    const changed = await store.writeSearchFacts(
+      'acme',
+      'gsc',
+      Array.from({ length: 1_000 }, (_, i) => ({ date: '2026-10-01', kind: 'page' as const, page: `/p${i}`, clicks: 1, impressions: 2 })),
+    );
+    expect(changed).toBeGreaterThanOrEqual(1_000);
+    // The fact table has a primary key and two indexes, pages one unique index.
+    expect(store.billedRowsWritten() - before).toBeGreaterThanOrEqual(3 * 1_000);
+  });
+
+  it('rewrites only the changed rows of a Google Play monthly file read again', async () => {
+    const store = new D1Store(await freshD1());
+    const days = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+    const subs = days.flatMap((date) =>
+      Array.from({ length: 50 }, (_, t) => ({
+        date,
+        territory: `T${t}`,
+        product: 'pro',
+        basePlan: 'monthly',
+        newSubscriptions: 2,
+        canceledSubscriptions: 1,
+        activeSubscriptions: 40,
+      })),
+    );
+    const earnings = days.flatMap((date) =>
+      Array.from({ length: 50 }, (_, t) => ({ date, territory: `T${t}`, purchases: 3, proceedsCents: 300, salesCents: 400 })),
+    );
+    await store.writeAppSubscriptions('p', 'pro', days, subs);
+    await store.writeAppEarningsFile('p', 'earnings_202611.zip', earnings);
+
+    // The same files again, with one changed row and one row gone.
+    const before = store.billedRowsWritten();
+    const subs2 = subs.slice(1).map((r, i) => (i === 0 ? { ...r, activeSubscriptions: 41 } : r));
+    expect(await store.writeAppSubscriptions('p', 'pro', days, subs2)).toBe(subs2.length);
+    const earnings2 = earnings.slice(1).map((r, i) => (i === 0 ? { ...r, purchases: 4 } : r));
+    expect(await store.writeAppEarningsFile('p', 'earnings_202611.zip', earnings2)).toEqual(days);
+    // Two changed and two removed rows, with their index entries: not 3,000 rows again.
+    expect(store.billedRowsWritten() - before).toBeLessThan(20);
+
+    const firstDay = await store.queryAppSubscriptions({
+      appId: 'p',
+      range: { start: '2026-11-01', end: '2026-11-01' },
+      dimensions: ['date'],
+    });
+    expect(firstDay).toEqual([
+      { date: '2026-11-01', newSubscriptions: 2 * 49, canceledSubscriptions: 49, activeSubscriptions: 40 * 48 + 41 },
+    ]);
+    const summed = await store.sumAppEarnings('p', ['2026-11-01']);
+    expect(summed.reduce((n, r) => n + r.purchases, 0)).toBe(3 * 48 + 4);
+  });
 });

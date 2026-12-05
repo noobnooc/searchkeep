@@ -700,7 +700,7 @@ export const SECRETS: Secret[] = [
     name: 'SYNC_DAILY_WRITE_BUDGET',
     required: 'optional',
     description:
-      'Maximum rows history (the Search Console backfill and the Cloudflare lookback) may write per UTC day; the latest days always sync. Defaults to `80000`, below the D1 Free limit of 100,000 rows written per day.',
+      'Rows written per UTC day, counted as D1 bills them (index entries included), after which history (the Search Console backfill and the Cloudflare lookback) waits for the next day; the latest days always sync. Defaults to `80000`, below the D1 Free limit of 100,000 rows written per day.',
     example: '80000',
   },
   {
