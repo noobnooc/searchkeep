@@ -125,7 +125,11 @@ export const TOOLS: Tool[] = [
         type: 'string',
         description: 'Case-insensitive substring filter on the page path.',
       },
-      { name: 'country', type: 'string', description: 'ISO 3166-1 alpha-3 country code, as GSC reports it (e.g. `usa`).' },
+      {
+        name: 'country',
+        type: 'string',
+        description: 'ISO 3166-1 alpha-3 country code, as GSC reports it (e.g. `usa`, `gbr`, `deu`); a two-letter code is refused.',
+      },
       { name: 'device', type: '"DESKTOP" | "MOBILE" | "TABLET"', description: 'Device filter.' },
       {
         name: 'appearance',
@@ -150,7 +154,12 @@ export const TOOLS: Tool[] = [
         type: '"asc" | "desc"',
         description: 'Sort direction. Defaults to `asc` for a single time dimension, otherwise `desc`.',
       },
-      limit(50),
+      {
+        name: 'limit',
+        type: 'number',
+        description:
+          'Maximum rows returned. Defaults to 50 (at most 500); grouped only by `date`, `week` or `month`, every period of the range (at most 3,660). A note says when the limit cut rows.',
+      },
     ],
     example: 'Top non-brand queries for /pricing over the last 90 days, by week.',
   },
@@ -274,7 +283,7 @@ export const TOOLS: Tool[] = [
     name: 'geo_funnel',
     summary: 'Crawled → Cited → Clicked, per page.',
     description:
-      'Joins, for each page, AI crawler requests (Cloudflare), citations in AI answers (imported from Bing AI Performance CSV exports), visits referred by AI assistants (Web Analytics) and search clicks and impressions (GSC plus Bing). Returns totals over all pages, the funnel (each step counted only over pages that reached every earlier step), the pages, and the most-crawled pages that were never cited (once citation data exists). Notes say which step has no data and why.',
+      'Joins, for each page, AI crawler requests (Cloudflare), citations in AI answers (imported from Bing AI Performance CSV exports), visits referred by AI assistants (Web Analytics) and search clicks and impressions (GSC plus Bing). Returns totals over all pages, the funnel (each step counted only over pages that reached every earlier step), the pages, and the most-crawled pages that were never cited (once citation data exists). Without `start` or `end`, the window ends on the last day that the crawler, Web Analytics and search steps all have (Search Console lags Cloudflare by 2–3 days), so the steps cover the same days; `latestDates` gives the last day of each step. Notes say which step has no data or ends early, and why.',
     readOnly: true,
     params: [
       site,
@@ -405,7 +414,7 @@ export const TOOLS: Tool[] = [
     name: 'reply_review',
     summary: 'Replies to an App Store or Google Play review, after a preview. Off by default.',
     description:
-      'Writes to an external system: the reply is public and the reviewer is notified. Registered only with ENABLE_WRITES=true. The first call returns a preview and a confirmation token and posts nothing; the second call, with the same arguments and the token (valid 15 minutes), posts. App Store replies use their own Customer Support key (ASC_REPLY_*); Google Play replies need PLAY_REVIEWS_API and “Reply to reviews” (at most 350 characters).',
+      'Writes to an external system: the reply is public and the reviewer is notified. Registered only with ENABLE_WRITES=true. The first call returns a preview and a confirmation token and posts nothing; the second call, with the same arguments and the token (valid 15 minutes), posts. A review that already has a reply gets the new one in its place (the preview says so). App Store replies use their own Customer Support key (ASC_REPLY_*); Google Play replies need PLAY_REVIEWS_API and “Reply to reviews” (at most 350 characters).',
     readOnly: false,
     params: [
       app,

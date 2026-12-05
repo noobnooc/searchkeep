@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   addMonths,
   capCrawlerRows,
   classifyCrawler,
@@ -21,6 +22,7 @@ import {
   parseAiCitationsCsv,
   parseIconLinks,
   parseRetryAfter,
+  queryPerformance,
   requestJson,
   safeMessage,
   SearchkeepError,
@@ -358,6 +360,7 @@ describe('geoFunnel', () => {
             { page: '/c', clicks: 9, impressions: 300 },
           ]
         : [],
+    coverage: async () => [],
   } as unknown as Store;
   const ctx = { store, config: loadConfig({ SITES: JSON.stringify([{ domain: 'acme.com' }]) }) };
   const range = { start: '2026-10-01', end: '2026-10-28' };
@@ -399,6 +402,78 @@ describe('geoFunnel', () => {
       { step: 'aiVisits', total: 7, pages: 2 },
       { step: 'clicks', total: 6, pages: 2 },
     ]);
+  });
+
+  it('ends the default window on the last day every synced step has', async () => {
+    const cov = (dataset: string, source: string, lastDate: string) => ({
+      siteId: 'acme',
+      source,
+      dataset,
+      firstDate: '2026-09-01',
+      lastDate,
+      days: null,
+    });
+    const aligned = {
+      ...store,
+      coverage: async () => [
+        cov('search', 'gsc', '2026-10-25'),
+        cov('search', 'bing', '2026-10-26'),
+        cov('ai_crawlers', 'cloudflare', '2026-10-28'),
+        cov('web_analytics', 'cloudflare', '2026-10-28'),
+        cov('ai_citations', 'import', '2026-09-15'),
+      ],
+    } as unknown as Store;
+    const r = await geoFunnel({ ...ctx, store: aligned }, {});
+    // Search Console lags Cloudflare: the window ends on its last day, so every step covers the same days.
+    expect(r.range).toEqual({ start: '2026-09-28', end: '2026-10-25' });
+    expect(r.latestDates).toEqual({ crawled: '2026-10-28', aiVisits: '2026-10-28', clicks: '2026-10-25', cited: '2026-09-15' });
+    expect(r.notes).toContain(
+      'Imported AI citation data ends on 2026-09-15, before the window does (2026-10-25): that step is short for the last days.',
+    );
+
+    // A source more than a week behind (it stopped syncing) does not hold the others back.
+    const stale = {
+      ...store,
+      coverage: async () => [cov('search', 'gsc', '2026-10-01'), cov('ai_crawlers', 'cloudflare', '2026-10-28')],
+    } as unknown as Store;
+    const s = await geoFunnel({ ...ctx, store: stale }, {});
+    expect(s.range.end).toBe('2026-10-28');
+    expect(s.notes).toContain(
+      'Search Console data ends on 2026-10-01, before the window does (2026-10-28): that step is short for the last days.',
+    );
+  });
+});
+
+describe('queryPerformance', () => {
+  let asked = 0;
+  const store = {
+    queryPerformance: async (q: { limit: number }) => {
+      asked = q.limit;
+      return Array.from({ length: Math.min(q.limit, 90) }, (_, i) => ({ date: addDays('2026-08-01', i), clicks: 1, impressions: 2 }));
+    },
+  } as unknown as Store;
+  const ctx = { store, config: loadConfig({ SITES: JSON.stringify([{ domain: 'acme.com' }]) }) };
+  const range = { start: '2026-08-01', end: '2026-10-29' };
+
+  it('returns every day of a series unless a limit is given', async () => {
+    const r = await queryPerformance(ctx, { ...range, dimensions: ['date'] });
+    expect(asked).toBe(91);
+    expect(r.rows).toHaveLength(90);
+    expect(r.rows.at(-1)).toMatchObject({ date: '2026-10-29' });
+    expect(r.notes.some((n) => n.startsWith('Only the first'))).toBe(false);
+  });
+
+  it('says when a limit cut the rows', async () => {
+    const r = await queryPerformance(ctx, { ...range, dimensions: ['date'], limit: 30 });
+    expect(r.rows).toHaveLength(30);
+    expect(r.notes).toContain('Only the first 30 rows are returned (limit); more match. Narrow the filters or raise limit.');
+    expect((await queryPerformance(ctx, { ...range, dimensions: ['query'] })).notes.some((n) => n.startsWith('Only the first 50'))).toBe(
+      true,
+    );
+  });
+
+  it('rejects a country code Search Console does not use', async () => {
+    await expect(queryPerformance(ctx, { ...range, country: 'us' })).rejects.toThrow(/alpha-3/);
   });
 });
 
