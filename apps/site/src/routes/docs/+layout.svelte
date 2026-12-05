@@ -33,7 +33,7 @@
 </script>
 
 {#if doc}
-  <Seo title={doc.path === '/docs' ? 'Docs' : doc.title} description={doc.description} {path} type="article" {jsonld} />
+  <Seo title={doc.seoTitle ?? (doc.path === '/docs' ? 'Docs' : doc.title)} description={doc.description} {path} type="article" {jsonld} />
 {/if}
 
 <div class="docs container">

@@ -22,6 +22,8 @@
       { icon: 'bing', name: 'Bing Webmaster Tools', color: '#258ffa' },
       { icon: 'cloudflare', name: 'Cloudflare AI crawlers', color: '#f38020' },
       { icon: 'cloudflare', name: 'Cloudflare Web Analytics', color: '#f38020' },
+      { icon: 'phone', name: 'App Store Connect' },
+      { icon: 'phone', name: 'Google Play Console' },
     ],
     clients: [
       { icon: 'claude', name: 'Claude', color: '#d97757' },
@@ -74,7 +76,7 @@
 
 <Seo
   title={SITE.name}
-  description="Self-hosted SEO & GEO analytics in your Cloudflare account. See which pages AI crawlers read, cite and send clicks to, keep your history forever, ask over MCP."
+  description="Self-hosted SEO, GEO and app store analytics in your Cloudflare account. See which pages AI crawlers read, cite and send clicks to, keep your history, ask over MCP."
   path="/"
   {jsonld}
 />
@@ -236,7 +238,10 @@
     <div class="section-head">
       <span class="eyebrow">Data sources</span>
       <h2 id="sources-title">First-party data only.</h2>
-      <p class="lead">The Google Search Console, Bing Webmaster Tools and Cloudflare APIs you already have, synced into a D1 database you own.</p>
+      <p class="lead">
+        The Google Search Console, Bing Webmaster Tools and Cloudflare APIs you already have, synced into a D1 database you own. Apps add App
+        Store Connect and the Google Play Console.
+      </p>
     </div>
     <SourcesFlow />
     <a class="more" href="/docs/data-sources">Data sources <Icon name="arrow" size={14} /></a>

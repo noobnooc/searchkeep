@@ -919,7 +919,7 @@ export const PRINCIPLES = [
   },
   {
     title: 'Read-only by default',
-    body: 'Every tool reads. The single write, submitting a sitemap, stays unregistered until you set ENABLE_WRITES and grant Full permission.',
+    body: 'Every tool reads. The two that write, submitting a sitemap and replying to a review, stay unregistered until you set ENABLE_WRITES and grant them permission.',
   },
   {
     title: 'Free-tier friendly',

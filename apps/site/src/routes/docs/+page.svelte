@@ -15,8 +15,9 @@
 <p>
   Open-source SEO and GEO analytics in your own Cloudflare account: one Worker and one D1 database that keep
   <strong>Google Search Console</strong>, <strong>Bing Webmaster Tools</strong> and <strong>Cloudflare</strong> data
-  for your sites, long after the sources forget it. Ask about it over <strong>MCP</strong>, or look at it in the
-  <strong>dashboard</strong>; both run the same analysis code.
+  for your sites, long after the sources forget it. If you also ship iOS or Android apps, it keeps their store data
+  too, from <strong>App Store Connect</strong> and the <strong>Google Play Console</strong>, apart from the sites. Ask
+  about it over <strong>MCP</strong>, or look at it in the <strong>dashboard</strong>; both run the same analysis code.
 </p>
 
 <figure class="shot">
@@ -43,8 +44,18 @@
 <ul>
   <li><strong>The GEO funnel, per page:</strong> crawled by AI → cited by AI → clicked from AI.</li>
   <li><strong>History beyond 16 months</strong>, so year-over-year keeps working.</li>
-  <li><strong>{READ_ONLY_TOOLS.length} read-only MCP tools</strong>, plus an opt-in sitemap submit.</li>
-  <li><strong>A dashboard</strong> with overview, funnel, performance, opportunities, AI crawlers and technical checks.</li>
+  <li>
+    <strong>App store analytics</strong> for your own apps: the store funnel, Google Play search terms, ratings and
+    reviews, crashes, revenue, subscriptions and Apple Ads.
+  </li>
+  <li>
+    <strong>{READ_ONLY_TOOLS.length} read-only MCP tools</strong>, plus two opt-in writes: submitting a sitemap and
+    replying to a review.
+  </li>
+  <li>
+    <strong>A dashboard</strong> with overview, funnel, performance, opportunities, AI crawlers and technical checks, and
+    an Apps area for acquisition, reviews and stability.
+  </li>
   <li><strong>Brand vs non-brand</strong> on every query view, from one regex.</li>
 </ul>
 
@@ -60,7 +71,10 @@
   <li>A <strong>GitHub</strong> account.</li>
   <li>A <strong>Cloudflare</strong> account: Workers, D1 and Zero Trust (free plans are enough).</li>
   <li>A <strong>custom domain or subdomain</strong> on Cloudflare, such as <code>searchkeep.example.com</code>.</li>
-  <li>At least one source: a Search Console property, a Bing site or a Cloudflare zone.</li>
+  <li>
+    At least one source: a Search Console property, a Bing site, a Cloudflare zone, or an app in App Store Connect or
+    the Google Play Console.
+  </li>
 </ul>
 <Callout kind="note" title="Proxied zone for AI crawler data">
   <p>AI crawler data needs the site proxied through Cloudflare (orange cloud). Search Console and Bing work for any site.</p>

@@ -9,6 +9,8 @@ export interface DocPage {
   title: string;
   /** Short label for the sidebar; defaults to title. */
   nav?: string;
+  /** The <title> and og:title, with the words people search for; defaults to title. */
+  seoTitle?: string;
   description: string;
   toc: TocItem[];
 }
@@ -25,6 +27,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs',
         title: 'Introduction',
+        seoTitle: 'Docs: self-hosted SEO, GEO and ASO analytics',
         description:
           'What Searchkeep is, how it works, what it deliberately does not do, and what you need to run it in your own Cloudflare account.',
         toc: [
@@ -39,6 +42,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/deploy',
         title: 'Deploy',
+        seoTitle: 'Deploy on Cloudflare Workers and D1',
         description:
           'Step-by-step guide to deploying Searchkeep to your Cloudflare account with a GitHub fork and Workers Builds, including Access, credentials and verification.',
         toc: [
@@ -64,6 +68,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/configuration',
         title: 'Configuration',
+        seoTitle: 'Configuration: secrets, sites and sync budgets',
         description:
           'Every Worker Secret Searchkeep reads, the SITES JSON format, brand regex, write access, sync budgets, and how to set secrets with wrangler or the dashboard.',
         toc: [
@@ -85,6 +90,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/mcp',
         title: 'MCP server',
+        seoTitle: 'MCP server for Search Console, Bing and apps',
         nav: 'MCP server & tools',
         description:
           'Connect Claude, Claude Code, Cursor, ChatGPT or any MCP client to your Searchkeep endpoint, and the full reference for every tool, its parameters and defaults.',
@@ -104,6 +110,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/data-sources',
         title: 'Data sources',
+        seoTitle: 'Data sources: GSC, Bing, Cloudflare, app stores',
         description:
           'What Searchkeep pulls from Google Search Console, Bing, Cloudflare and the app stores, the credentials each needs, how syncing works and every known limitation.',
         toc: [
@@ -112,6 +119,7 @@ export const DOCS: DocSection[] = [
           { id: 'gsc', title: 'Google Search Console' },
           { id: 'bing', title: 'Bing Webmaster Tools' },
           { id: 'cloudflare', title: 'Cloudflare' },
+          { id: 'apps', title: 'App stores' },
           { id: 'ai-citations', title: 'Importing AI citations' },
           { id: 'geo-funnel', title: 'How the GEO funnel is built' },
           { id: 'caveats', title: 'Reading the numbers' },
@@ -120,6 +128,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/security',
         title: 'Security',
+        seoTitle: 'Security: Cloudflare Access and MCP OAuth',
         description:
           'How Searchkeep is protected: Cloudflare Access, Managed OAuth for MCP clients, JWT re-verification on every request, readiness states and locking until ready.',
         toc: [
@@ -156,6 +165,7 @@ export const DOCS: DocSection[] = [
       {
         path: '/docs/upgrading',
         title: 'Upgrading',
+        seoTitle: 'Upgrading: Sync fork and migrations',
         description:
           'Upgrade Searchkeep by syncing your fork. What happens during an upgrade, how migrations work, manual steps and rolling back.',
         toc: [

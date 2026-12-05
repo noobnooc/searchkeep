@@ -26,6 +26,13 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website now says what Searchkeep does for apps: the home page, the docs introduction and the
+  site description name App Store Connect and the Google Play Console, and the Data sources page
+  lists its App stores section in the table of contents. The read-only principle names both write
+  tools (it still said "the single write, submitting a sitemap"), and its picture counts the
+  read-only tools from the tool list instead of a fixed 12 (there are 25). Docs pages carry titles
+  with the words people search for, such as "Deploy on Cloudflare Workers and D1".
+
 - The dashboard loads faster on every visit after the first: its script, style and font files carry
   a content hash in their names and are now cached for good, instead of being checked again on each
   load (a round trip through Access and the Worker for each file).
