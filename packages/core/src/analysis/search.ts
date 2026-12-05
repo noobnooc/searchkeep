@@ -87,7 +87,7 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   // A series by date, week or month returns every period of the range unless a limit is given:
   // the default of 50 cut a 90-day series to its oldest 50 days.
   const timeOnly = dimensions.length > 0 && dimensions.every((d) => d === 'date' || d === 'week' || d === 'month');
-  const limit = timeOnly ? clampLimit(p.limit, rangeLength(r.range), MAX_SERIES_ROWS) : r.limit;
+  const limit = timeOnly ? clampLimit(p.limit, Math.min(rangeLength(r.range), MAX_SERIES_ROWS), MAX_SERIES_ROWS) : r.limit;
   for (const d of dimensions) {
     if (!DIMENSIONS.includes(d)) throw new SearchkeepError('bad_request', `Unknown dimension "${d}". Use: ${DIMENSIONS.join(', ')}.`);
   }

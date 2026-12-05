@@ -104,7 +104,14 @@ const MAX_ROWS_PER_RUN = 20_000;
 const BRAND_QUERIES_PER_RUN = 4_000;
 /** Failed attempts after which a range that keeps failing with network or server errors is split anyway. */
 const TRANSIENT_FAILURES_BEFORE_SPLIT = 2;
-/** How long a pass's lease outlives its time budget: the last unit may run past the budget. */
+/**
+ * How long a pass holds its lease. The time budget is checked between units, so the last unit can
+ * run well past it (several report downloads of up to 2 minutes each). The lease outlasts any pass
+ * and still ends before the next cron pass 15 minutes later, so a pass the runtime killed holds
+ * up at most a "Sync now", never the cron.
+ */
+const LEASE_MS = 14 * 60_000;
+/** For a time budget longer than the lease: how long the lease outlives it. */
 const LEASE_MARGIN_MS = 5 * 60_000;
 /** Lease name: one sync pass at a time (cron and "Sync now"). */
 const SYNC_LEASE = 'sync';
@@ -148,9 +155,9 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
 
   // Two passes at once (the cron and "Sync now") would make the same calls twice and overwrite
   // each other's backoff and write counts. A pass killed by the runtime leaves its lease until it
-  // expires, shortly after its time budget.
+  // expires.
   const holder = `${ctx.trigger}:${now.toISOString()}:${Math.random().toString(36).slice(2, 10)}`;
-  const leaseUntil = new Date(nowMs + timeBudget + LEASE_MARGIN_MS).toISOString();
+  const leaseUntil = new Date(nowMs + Math.max(LEASE_MS, timeBudget + LEASE_MARGIN_MS)).toISOString();
   if (!(await store.acquireLease(SYNC_LEASE, holder, leaseUntil, now.toISOString()))) {
     return {
       startedAt: now.toISOString(),

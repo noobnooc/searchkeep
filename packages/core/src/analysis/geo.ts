@@ -47,8 +47,9 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
   const latest = await latestByStep(ctx, site.id);
   const synced = [latest.crawled, latest.aiVisits, latest.clicks].filter((d): d is string => d !== null);
   const newest = synced.length ? synced.reduce((a, b) => (a > b ? a : b)) : undefined;
-  const common = synced.length ? synced.reduce((a, b) => (a < b ? a : b)) : undefined;
-  const aligned = newest && common && daysBetween(common, newest) <= MAX_STEP_LAG_DAYS ? common : newest;
+  // A step more than a week behind is left out; the others still end on the same day.
+  const current = newest ? synced.filter((d) => daysBetween(d, newest) <= MAX_STEP_LAG_DAYS) : [];
+  const aligned = current.length ? current.reduce((a, b) => (a < b ? a : b)) : newest;
   const end = p.end ?? (p.start ? undefined : aligned);
   const r = await resolve(ctx, { ...p, source: 'gsc', searchType: 'web', brand: 'all', ...(end ? { end } : {}) }, { limit: 50 });
   const range = r.range;

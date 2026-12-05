@@ -78,6 +78,12 @@ describe('D1 cost', () => {
       `INSERT INTO app_subscription_metrics_daily (app_id, store, kind, date, metric, product, territory, source, count) SELECT 'p', 'apple', CASE WHEN i % 2 = 0 THEN 'state' ELSE 'event' END, ${day('i / 1000')}, 'm', 'prod', 'T' || (i % 1000), '*', 1 FROM c`,
     );
     await d1.prepare(`INSERT INTO app_search_terms (app_id, date, term) VALUES ('p', '2026-01-05', 'x'), ('p', '2026-01-09', 'y')`).run();
+    // Reviews from one store only: the other store's dates must not walk the review history.
+    await seed(
+      d1,
+      10_000,
+      `INSERT INTO app_reviews (app_id, store, id, created_at, date, rating) SELECT 'p', 'play', 'r' || i, ${day('i / 500')}, ${day('i / 500')}, 5 FROM c`,
+    );
     const { db, cost } = meteredD1(d1);
     const store = new D1Store(db);
 
@@ -92,7 +98,9 @@ describe('D1 cost', () => {
       lastDate: '2026-01-20',
     });
     expect(cov.find((c) => c.dataset === 'search_terms')).toMatchObject({ store: 'play', firstDate: '2026-01-05', lastDate: '2026-01-09' });
-    expect(cov.find((c) => c.dataset === 'reviews')).toBeUndefined();
+    expect(cov.filter((c) => c.dataset === 'reviews')).toEqual([
+      { appId: 'p', store: 'play', dataset: 'reviews', firstDate: '2026-01-01', lastDate: '2026-01-20' },
+    ]);
     expect(cost.rowsRead).toBeLessThan(200);
   });
 

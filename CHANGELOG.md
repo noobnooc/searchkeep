@@ -469,6 +469,15 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- Follow-ups to the sync and MCP fixes above. A sync pass now holds its lease for 14 minutes: the
+  time budget is checked between steps, so one step with several slow report downloads could
+  outlast the old lease and let "Sync now" start a second pass; a pass the runtime stopped still
+  frees the lease before the next cron pass. `geo_funnel` leaves out only a step that is more than
+  a week behind and still aligns the others (one stale source made it give up on alignment).
+  `query_performance` caps a daily series without `limit` at 3,660 rows also for explicit
+  `start` and `end`. Listing apps no longer reads the whole review history of an app that has
+  reviews in only one store (20,000 rows read for 10,000 reviews; now under 200).
+
 - A dashboard page no longer turns into an error when its background refresh after a sync fails
   once: it keeps what it showed, which is still right, and refreshes again with the next sync. A
   reload you ask for still shows the error.
