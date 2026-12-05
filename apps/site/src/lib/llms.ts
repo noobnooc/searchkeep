@@ -24,7 +24,7 @@ export function llmsTxt(): string {
 
 > ${SITE.description}
 
-Searchkeep is open source (MIT) and self-hosted: one Cloudflare Worker plus one D1 database in the user's own Cloudflare account. It analyzes only the user's own sites using first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics), and optionally the user's own iOS and Android apps, kept apart from the sites (App Store Connect analytics reports and reviews, Google Play Console bulk reports, search terms and crash rates). It exposes an MCP server at \`https://<your-domain>/mcp\` with ${READ_ONLY_TOOLS.length} read-only tools (plus \`submit_sitemap\`, registered only when writes are enabled) and a dashboard. It does not do backlinks, competitor research or rank tracking, by design. There is no hosted version and no telemetry.
+Searchkeep is open source (MIT) and self-hosted: one Cloudflare Worker plus one D1 database in the user's own Cloudflare account. It analyzes only the user's own sites using first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics), and optionally the user's own iOS and Android apps, kept apart from the sites (App Store Connect analytics reports and reviews, Google Play Console bulk reports, search terms and crash rates). It exposes an MCP server at \`https://<your-domain>/mcp\` with ${READ_ONLY_TOOLS.length} read-only tools (plus \`submit_sitemap\` and \`reply_review\`, registered only when writes are enabled) and a dashboard. It does not do backlinks, competitor research or rank tracking, by design. There is no hosted version and no telemetry.
 
 - Website: ${SITE.origin}/
 - Source code: ${GITHUB.repo}
@@ -77,7 +77,7 @@ Core features:
 
 - The GEO funnel, per page: Crawled (Cloudflare AI crawler requests) → Cited (Bing AI Performance citations, imported from its CSV export because it has no API) → AI visits (Web Analytics referrals from AI assistants) → Clicks (GSC and Bing). Each step counts only the pages that reached every earlier step.
 - Long-term history: after deploying, Searchkeep backfills the 16 months Search Console keeps, up to 30 days per request (hours for a small site, days for sites with a lot of data on the free D1 write quota); data is never deleted.
-- Read-only by default; the only write (\`submit_sitemap\`) requires \`ENABLE_WRITES=true\` and Full GSC permission.
+- Read-only by default; the only writes (\`submit_sitemap\`, \`reply_review\`) require \`ENABLE_WRITES=true\`, plus Full GSC permission for sitemaps or a reply key / Play "Reply to reviews" permission for review replies.
 - Secure by default: Cloudflare Access in front, Managed OAuth for MCP clients, Access JWT re-verified on every request, locked until ready.
 - Agent-friendly: the deploy guide is an idempotent runbook with verification steps.
 
@@ -151,7 +151,7 @@ Endpoint: \`https://<your-domain>/mcp\`, Streamable HTTP, stateless. Authenticat
 - ChatGPT: enable developer mode for connectors and create a connector with the /mcp URL and OAuth.
 - stdio-only clients: \`npx -y mcp-remote https://searchkeep.example.com/mcp\`.
 
-Common parameters (camelCase): \`site\` (site id or domain; optional with one site), \`start\` and \`end\` (YYYY-MM-DD, UTC; \`end\` defaults to the latest day with data), \`days\` (window length when \`start\` is omitted; default 28, 7 for ai_crawlers), \`source\` ("gsc" | "bing"; default "gsc"), \`brand\` ("all" | "brand" | "non_brand"; default "all"), \`limit\` (at most 500). \`submit_sitemap\` is registered only when \`ENABLE_WRITES\` is \`true\`. Errors are returned as \`{"error": "..."}\`.
+Common parameters (camelCase): \`site\` (site id or domain; optional with one site), \`start\` and \`end\` (YYYY-MM-DD, UTC; \`end\` defaults to the latest day with data), \`days\` (window length when \`start\` is omitted; default 28, 7 for ai_crawlers), \`source\` ("gsc" | "bing"; default "gsc"), \`brand\` ("all" | "brand" | "non_brand"; default "all"), \`limit\` (at most 500). \`submit_sitemap\` and \`reply_review\` are registered only when \`ENABLE_WRITES\` is \`true\`. Errors are returned as \`{"error": "..."}\`.
 
 ${tools}
 

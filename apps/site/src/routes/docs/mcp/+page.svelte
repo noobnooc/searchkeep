@@ -143,7 +143,7 @@
 
 <h2 id="tools">Tool reference</h2>
 <p>
-  All tools are read-only and annotated as such, except <code>submit_sitemap</code>, which is not registered unless you
+  All tools are read-only and annotated as such, except <code>submit_sitemap</code> and <code>reply_review</code>, which are not registered unless you
   <a href="/docs/configuration#writes">enable writes</a>. Tools read from D1 unless noted (<code>inspect_url</code>,
   <code>list_sitemaps</code> with <code>live</code>, and the probes of <code>setup_status</code> call the source APIs),
   so they are fast and do not spend your API quotas. Every result is JSON; errors come back as
