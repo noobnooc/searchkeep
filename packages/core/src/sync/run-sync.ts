@@ -154,7 +154,13 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
   const maxRowsPerRun = ctx.maxRowsPerRun ?? MAX_ROWS_PER_RUN;
 
   const writesKey = syncKeys.writes(today);
-  let writesToday = Number((await store.getMeta(writesKey)) ?? '0') || 0;
+  // The daily write budget counts what the database bills (index entries included) when the
+  // store can tell, and the rows the write methods report otherwise.
+  const writesBefore = Number((await store.getMeta(writesKey)) ?? '0') || 0;
+  const billedAtStart = store.billedRowsWritten?.();
+  let reportedRows = 0;
+  const writesToday = () =>
+    writesBefore + (billedAtStart === undefined ? reportedRows : (store.billedRowsWritten?.() ?? billedAtStart) - billedAtStart);
   let callsLeft = config.sync.maxCallsPerRun;
   let rowsWritten = 0;
   const results = new Map<string, SyncTaskResult>();
@@ -245,7 +251,7 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
           capped.add(unit.source);
           continue;
         }
-        if (unit.backfill && writesToday >= config.sync.dailyWriteBudget) {
+        if (unit.backfill && writesToday() >= config.sync.dailyWriteBudget) {
           stoppedFor = 'daily write budget reached';
           continue;
         }
@@ -284,7 +290,7 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
           const out = await unit.run();
           const rows = out ?? 0;
           rowsWritten += rows;
-          writesToday += rows;
+          reportedRows += rows;
           if (out !== null) record(unit, 'ok', rows);
           // Spread large writes out: D1 limits the work one database does per 10 seconds.
           if (rows > 1_000) await sleep(Math.min(3_000, rows * WRITE_PAUSE_MS_PER_ROW));
@@ -371,7 +377,8 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
 
     // A few thousand brand flags per run: new queries are classified over the next runs. A failure
     // here leaves the flags for the next run; it must not fail a run whose data is already written.
-    let brandLeft = BRAND_QUERIES_PER_RUN;
+    // Brand flags are writes too: once the day's budget is spent they wait for the next day.
+    let brandLeft = writesToday() < config.sync.dailyWriteBudget ? BRAND_QUERIES_PER_RUN : 0;
     let brandFailed = false;
     for (const site of config.sites) {
       if (brandLeft <= 0) break;
@@ -386,7 +393,7 @@ export async function runSync(ctx: SyncContext): Promise<SyncRunRecord> {
       }
     }
 
-    await whileBusy(store, () => store.setMeta(writesKey, String(writesToday)));
+    await whileBusy(store, () => store.setMeta(writesKey, String(writesToday())));
     const details = [...results.values()];
     const anyError = details.some((d) => d.status === 'error');
     const anyOk = details.some((d) => d.status === 'ok');

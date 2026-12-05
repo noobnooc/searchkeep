@@ -97,6 +97,7 @@ import {
 } from '@searchkeep/core';
 import { desc, eq } from 'drizzle-orm';
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1';
+import { meterWrites } from './metered.js';
 import * as schema from './schema.js';
 
 /** Rows per bulk statement (each statement binds one JSON array). */
@@ -218,10 +219,20 @@ function parseRichResults(json: unknown): { richResultTypes: string[]; richResul
  * so re-pulling recent days costs no D1 writes when nothing changed.
  */
 export class D1Store implements Store {
+  private readonly db: D1Database;
   private readonly orm: DrizzleD1Database<typeof schema>;
+  private billed = 0;
 
-  constructor(private readonly db: D1Database) {
-    this.orm = drizzle(db, { schema });
+  constructor(db: D1Database) {
+    this.db = meterWrites(db, (rows) => {
+      this.billed += rows;
+    });
+    this.orm = drizzle(this.db, { schema });
+  }
+
+  /** Rows D1 reported as written by this store so far, index entries included: what D1 bills. */
+  billedRowsWritten(): number {
+    return this.billed;
   }
 
   // ---------------------------------------------------------------- helpers
@@ -1955,16 +1966,28 @@ export class D1Store implements Store {
       agg.set(key, e);
     }
     const before = await this.all<{ date: string }>('SELECT DISTINCT date FROM app_earnings WHERE app_id = ?1 AND file = ?2', appId, file);
+    // Google rewrites the current month's file every day, mostly with the same rows. Unchanged rows
+    // are left alone and only the ones the file no longer has are removed: deleting and inserting
+    // the whole file billed every row (and its index entries) again each day.
+    const items = [...agg.values()];
     await this.batch([
-      this.db.prepare('DELETE FROM app_earnings WHERE app_id = ?1 AND file = ?2').bind(appId, file),
-      ...chunks([...agg.values()]).map((group) =>
+      ...chunks(items).map((group) =>
         this.db
           .prepare(
             `INSERT INTO app_earnings (app_id, file, date, territory, purchases, proceeds_cents, sales_cents)
-             SELECT ?1, ?2, j.value->>'d', j.value->>'t', j.value->>'p', j.value->>'r', j.value->>'s' FROM json_each(?3) j WHERE true`,
+             SELECT ?1, ?2, j.value->>'d', j.value->>'t', j.value->>'p', j.value->>'r', j.value->>'s' FROM json_each(?3) j WHERE true
+             ON CONFLICT (app_id, file, date, territory) DO UPDATE SET
+               purchases = excluded.purchases, proceeds_cents = excluded.proceeds_cents, sales_cents = excluded.sales_cents
+             WHERE app_earnings.purchases != excluded.purchases OR app_earnings.proceeds_cents != excluded.proceeds_cents
+               OR app_earnings.sales_cents != excluded.sales_cents`,
           )
           .bind(appId, file, JSON.stringify(group)),
       ),
+      this.db
+        .prepare(
+          `DELETE FROM app_earnings WHERE app_id = ?1 AND file = ?2 AND (date || '|' || territory) NOT IN (SELECT value FROM json_each(?3))`,
+        )
+        .bind(appId, file, JSON.stringify(items.map((x) => `${x.d}|${x.t}`))),
     ]);
     return [...new Set([...before.map((x) => x.date), ...[...agg.values()].map((x) => x.d)])].sort();
   }
@@ -2000,18 +2023,30 @@ export class D1Store implements Store {
     const days = [...new Set([...dates, ...[...agg.values()].map((x) => x.d)])];
     if (days.length === 0) return 0;
     // The days a file covers are replaced as a whole: a country or base plan it no longer lists goes.
+    // Google rewrites the current month's file every day, mostly with the same rows, so unchanged
+    // rows are left alone (D1 bills every rewritten row and index entry).
+    const items = [...agg.values()];
     const statements = [
-      this.db
-        .prepare('DELETE FROM app_subscriptions_daily WHERE app_id = ?1 AND product = ?2 AND date IN (SELECT value FROM json_each(?3))')
-        .bind(appId, product, JSON.stringify(days)),
-      ...chunks([...agg.values()]).map((group) =>
+      ...chunks(items).map((group) =>
         this.db
           .prepare(
             `INSERT INTO app_subscriptions_daily (app_id, date, territory, product, base_plan, new_subscriptions, canceled_subscriptions, active_subscriptions)
-             SELECT ?1, j.value->>'d', j.value->>'t', ?2, j.value->>'b', j.value->>'n', j.value->>'c', j.value->>'a' FROM json_each(?3) j WHERE true`,
+             SELECT ?1, j.value->>'d', j.value->>'t', ?2, j.value->>'b', j.value->>'n', j.value->>'c', j.value->>'a' FROM json_each(?3) j WHERE true
+             ON CONFLICT (app_id, date, territory, product, base_plan) DO UPDATE SET
+               new_subscriptions = excluded.new_subscriptions, canceled_subscriptions = excluded.canceled_subscriptions,
+               active_subscriptions = excluded.active_subscriptions
+             WHERE app_subscriptions_daily.new_subscriptions != excluded.new_subscriptions
+               OR app_subscriptions_daily.canceled_subscriptions != excluded.canceled_subscriptions
+               OR app_subscriptions_daily.active_subscriptions != excluded.active_subscriptions`,
           )
           .bind(appId, product, JSON.stringify(group)),
       ),
+      this.db
+        .prepare(
+          `DELETE FROM app_subscriptions_daily WHERE app_id = ?1 AND product = ?2 AND date IN (SELECT value FROM json_each(?3))
+             AND (date || '|' || territory || '|' || base_plan) NOT IN (SELECT value FROM json_each(?4))`,
+        )
+        .bind(appId, product, JSON.stringify(days), JSON.stringify(items.map((x) => `${x.d}|${x.t}|${x.b}`))),
     ];
     await this.batch(statements);
     return agg.size;

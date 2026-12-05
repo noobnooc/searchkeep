@@ -459,6 +459,18 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- The daily write budget (`SYNC_DAILY_WRITE_BUDGET`) now counts rows the way D1 bills them. It
+  counted the rows a write changed, but D1 bills every index entry too: one new Search Console row
+  costs 4 billed rows, so a day that stopped history at the default 80,000 had really written about
+  250,000 to 320,000 rows, and on D1 Free every write then failed until 00:00 UTC. The budget now
+  adds up D1's own `rows_written` for everything the sync writes (brand flags and bookkeeping
+  included), and brand flags also wait for the next day once it is spent. History on the free plan
+  fills in more slowly but no longer runs into D1's daily limit. Nothing to change by hand; if you
+  raised the budget on Workers Paid, it now means billed rows.
+- Google Play's monthly earnings and subscription files, which Google rewrites every day, were
+  deleted and inserted again in full each time they changed, billing every row again. Only changed
+  rows are written now, and rows a file no longer has are removed.
+
 - Queries that run on every sync pass or dashboard load read far fewer rows. D1 bills rows read and
   the free plan allows 5 million a day, and SQLite on D1 has no planner statistics, so several of
   them read every row of a site or app:

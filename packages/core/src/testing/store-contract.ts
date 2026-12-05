@@ -4,7 +4,7 @@
  * analysis and sync code end-to-end on top of the store.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadConfig, type SearchkeepConfig } from '../config.js';
+import { brandRegexFor, loadConfig, type SearchkeepConfig } from '../config.js';
 import { addDays } from '../dates.js';
 import type { SitemapContents, SourceClients } from '../sources.js';
 import type { Store } from '../store.js';
@@ -998,6 +998,30 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         const last = await sync(store, { config: cfg, clients: clients(), trigger: 'cron', now: NOW });
         expect(last.status).toBe('skipped');
         expect(await store.latestDate('acme', 'bing')).toBe('2026-10-18');
+      });
+
+      it('counts what the database bills against the daily write budget', async () => {
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '1' });
+        const billedBefore = store.billedRowsWritten?.();
+        const run = await sync(store, { config: cfg, clients: clients(), trigger: 'manual', now: NOW, timeBudgetMs: 60_000 });
+        const counted = Number(await store.getMeta(syncKeys.writes('2026-10-20')));
+        if (billedBefore === undefined) {
+          expect(counted).toBe(run.rowsWritten);
+        } else {
+          // Index entries count too: more than the rows the run reports, never more than was billed.
+          expect(counted).toBeGreaterThan(run.rowsWritten);
+          expect(counted).toBeLessThanOrEqual(store.billedRowsWritten!() - billedBefore);
+        }
+      });
+
+      it('leaves history and brand flags for the next day once the write budget is spent', async () => {
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '1', SYNC_DAILY_WRITE_BUDGET: '1000' });
+        await store.setMeta(syncKeys.writes('2026-10-20'), '1000');
+        const run = await sync(store, { config: cfg, clients: clients(), trigger: 'cron', now: NOW });
+        expect(run.message).toMatch(/daily write budget reached/);
+        // The latest days synced; history did not start.
+        expect((await store.coverage('acme')).find((c) => c.source === 'gsc')).toMatchObject({ firstDate: '2026-10-16' });
+        expect(await store.listQueriesForBrandClassification('acme', brandRegexFor(cfg, cfg.sites[0]!) ?? '', 10)).not.toEqual([]);
       });
 
       it('records failures without stopping other sources', async () => {
