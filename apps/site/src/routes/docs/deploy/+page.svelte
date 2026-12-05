@@ -2,7 +2,7 @@
   import Callout from '#lib/components/Callout.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import AgentPrompt from '#lib/components/AgentPrompt.svelte';
-  import { READ_ONLY_TOOLS, SITES_EXAMPLE } from '#lib/content.ts';
+  import { READ_ONLY_TOOLS, SITES_EXAMPLE, TOOLS } from '#lib/content.ts';
   import { GITHUB } from '#lib/site.ts';
 
   const forkCheck = `gh repo fork noobnooc/searchkeep --clone=false
@@ -354,7 +354,8 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
 <h3 id="cred-optional">Optional settings</h3>
 <p>
   <code>BRAND_REGEX</code> enables brand vs non-brand splits; <code>ENABLE_WRITES=true</code> registers
-  <code>submit_sitemap</code> (and needs Full permission in Search Console). The sync budgets
+  <code>submit_sitemap</code> (needs Full permission in Search Console) and <code>reply_review</code> (needs a reply key
+  for the App Store or the “Reply to reviews” permission on Google Play). The sync budgets
   (<code>GSC_ROWS_PER_DAY</code>, <code>GSC_BACKFILL_MONTHS</code>, <code>SYNC_DAILY_WRITE_BUDGET</code>,
   <code>SYNC_MAX_CALLS_PER_RUN</code>) have defaults sized for the free plans. All of them are described in
   <a href="/docs/configuration#secrets">Configuration</a>.
@@ -364,7 +365,7 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
 <p>
   Open the dashboard and its status page: it reads <code>GET /api/status</code>, which answers in every state once you
   are signed in, and names any failing readiness check. When it shows <code>ready</code>, connect an MCP client (see
-  <a href="/docs/mcp">MCP server</a>); it should list {READ_ONLY_TOOLS.length} tools ({READ_ONLY_TOOLS.length + 1} with
+  <a href="/docs/mcp">MCP server</a>); it should list {READ_ONLY_TOOLS.length} tools ({TOOLS.length} with
   <code>ENABLE_WRITES=true</code>). Before <code>ready</code>, <code>/mcp</code> answers every request with a JSON-RPC
   error that explains the lock. Ask the client to run <code>setup_status</code>. You are done when it reports:
 </p>

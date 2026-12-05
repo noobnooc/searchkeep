@@ -918,8 +918,8 @@ opens the Access login.
 
 Cursor opens the Access login when it first connects.
 
-**Verify:** the client lists the Searchkeep tools: 12, including `setup_status`, or 13 with
-`ENABLE_WRITES=true` (which adds `submit_sitemap`). If the client reports an OAuth or redirect
+**Verify:** the client lists the Searchkeep tools: 25, including `setup_status`, or 27 with
+`ENABLE_WRITES=true` (which adds `submit_sitemap` and `reply_review`). If the client reports an OAuth or redirect
 error, see [Troubleshooting](#mcp-client-cannot-connect). While the deployment is not `ready`, the
 endpoint answers every request, including the tool list, with a JSON-RPC error that explains the
 lock; fix it with step 16 and reconnect.

@@ -143,19 +143,27 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
 
 <h2 id="writes">Enabling writes</h2>
 <p>
-  Searchkeep is read-only by default. The only tool that changes anything outside your account,
-  <code>submit_sitemap</code>, is not even registered with MCP clients until you opt in:
+  Searchkeep is read-only by default. The two tools that change anything outside your account,
+  <code>submit_sitemap</code> and <code>reply_review</code>, are not even registered with MCP clients until you opt in:
 </p>
 <ol>
   <li>Set <code>ENABLE_WRITES</code> to <code>true</code>.</li>
   <li>
-    In Search Console, change the service account’s permission on the property from <strong>Restricted</strong> to
-    <strong>Full</strong>. Submitting sitemaps requires it.
+    For <code>submit_sitemap</code>: in Search Console, change the service account’s permission on the property from
+    <strong>Restricted</strong> to <strong>Full</strong>. Submitting sitemaps requires it.
+  </li>
+  <li>
+    For <code>reply_review</code> on the App Store: create a second App Store Connect API key with the
+    <strong>Customer Support</strong> role and set <code>ASC_REPLY_KEY_ID</code> and <code>ASC_REPLY_PRIVATE_KEY</code>.
+    The Sales and Reports key never writes. On Google Play: set <code>PLAY_REVIEWS_API</code> to <code>true</code> and
+    grant the service account <strong>Reply to reviews</strong>. See <a href="/docs/data-sources#apps">App stores</a>.
   </li>
 </ol>
 <p>
-  The tool is annotated as a write, so well-behaved MCP clients ask before running it even when you have auto-approved
-  the read-only tools. Remove the secret to turn writes off again.
+  Both tools are annotated as writes, so well-behaved MCP clients ask before running them even when you have
+  auto-approved the read-only tools. <code>reply_review</code> also shows a preview first and posts only when called again
+  with its confirmation token. <code>setup_status</code> reports which replies are possible under
+  <code>config.review_replies</code>. Remove the secret to turn writes off again.
 </p>
 
 <h2 id="sync-budgets">Sync budgets</h2>
