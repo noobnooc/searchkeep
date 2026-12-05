@@ -162,7 +162,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
       instructions:
-        "Searchkeep answers SEO and GEO questions about the owner's own sites from first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics) kept in their own Cloudflare D1. Start with list_sites. Data is synced daily; GSC lags 2-3 days and Bing is weekly. index_coverage answers indexing questions from a stored snapshot; use inspect_url only for spot checks. It also answers app store (ASO) questions about the owner's own apps from App Store Connect and Google Play Console data: start with list_apps, then app_performance (store funnel), app_search_terms (Google Play search terms), app_reviews and app_stability; App Store data lags 2-5 days and Google Play 3-7 days. Right after deploying, history is still being backfilled: if data looks incomplete, setup_status reports the sync progress. Results are aggregated and capped; use filters and limit to narrow down.",
+        "Searchkeep answers SEO and GEO questions about the owner's own sites from first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics) kept in their own Cloudflare D1. Start with list_sites. Data is synced daily; GSC lags 2-3 days and Bing is weekly. index_coverage answers indexing questions from a stored snapshot; use inspect_url only for spot checks. It also answers app store (ASO) questions about the owner's own apps from App Store Connect and Google Play Console data: start with list_apps, then app_performance (store funnel), app_search_terms (Google Play search terms), app_reviews and app_stability; App Store data lags 2-5 days and Google Play 3-7 days. Right after deploying, history is still being backfilled: if data looks incomplete, setup_status reports the sync progress. Results are aggregated and capped; use filters and limit to narrow down, and read each result's notes (they say when rows were cut, a step's data ends early, or a filter needs something synced). Rates (ctr, conversion and install rates, shares) are fractions from 0 to 1; fields ending in Pct are percentages; money is in the store's currency, with *Cents fields in cents.",
     },
   );
 
@@ -194,7 +194,11 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           .describe('Group-by dimensions. Empty = totals.'),
         queryContains: z.string().optional().describe('Case-insensitive substring filter on the query.'),
         pageContains: z.string().optional().describe('Case-insensitive substring filter on the page path.'),
-        country: z.string().optional().describe('ISO 3166-1 alpha-3 country code, e.g. usa.'),
+        country: z
+          .string()
+          .regex(/^[A-Za-z]{3}$/, 'ISO 3166-1 alpha-3, e.g. usa')
+          .optional()
+          .describe('ISO 3166-1 alpha-3 country code as Search Console reports it, e.g. usa, gbr, deu (not us).'),
         device: z.enum(['DESKTOP', 'MOBILE', 'TABLET']).optional(),
         appearance: z
           .string()
@@ -208,6 +212,15 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           ),
         orderBy: z.enum(['clicks', 'impressions', 'ctr', 'position', 'date']).optional(),
         order: z.enum(['asc', 'desc']).optional(),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(3660)
+          .optional()
+          .describe(
+            'Maximum rows returned. Default 50; grouped only by date, week or month, every period of the range (up to 3660). Other groupings return at most 500.',
+          ),
       },
       annotations: READ_ONLY,
     },
@@ -316,7 +329,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       title: 'GEO funnel per page',
       description:
-        'Per page: requests from AI crawlers (Cloudflare) → citations in AI answers (Bing AI Performance import) → visits referred by AI assistants (Web Analytics) → search clicks (GSC + Bing). `totals` sums each step over all pages; `funnel` counts each step only over pages that reached every earlier step. Use it to find pages AI reads but never cites or sends traffic to.',
+        'Per page: requests from AI crawlers (Cloudflare) → citations in AI answers (Bing AI Performance import) → visits referred by AI assistants (Web Analytics) → search clicks (GSC + Bing). `totals` sums each step over all pages; `funnel` counts each step only over pages that reached every earlier step. Without dates the window ends on the last day every synced step has (Search Console lags Cloudflare by 2-3 days); `latestDates` gives the last day of each step. Use it to find pages AI reads but never cites or sends traffic to.',
       inputSchema: {
         site: common.site,
         start: common.start,
@@ -402,9 +415,13 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     'list_sitemaps',
     {
       title: 'List sitemaps',
-      description: 'Sitemaps known to Search Console with errors, warnings and submitted/indexed counts. live=true refreshes from the API.',
-      inputSchema: { site: common.site, live: z.boolean().optional() },
-      annotations: READ_ONLY,
+      description:
+        'Sitemaps known to Search Console with errors, warnings and submitted URL counts (Google no longer reports indexed counts; use index_coverage). live=true reads them from the Search Console API and refreshes the stored copy.',
+      inputSchema: {
+        site: common.site,
+        live: z.boolean().optional().describe('Read from the Search Console API now. Default false (the copy synced daily).'),
+      },
+      annotations: { ...READ_ONLY, openWorldHint: true },
     },
     async (args) => run(() => listSitemaps(ctx, clean(args))),
   );
@@ -664,7 +681,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
       {
         title: 'Reply to a review',
         description:
-          'Replies to an App Store or Google Play review. Writes to an external system (the reply is public and the reviewer is notified); only with ENABLE_WRITES. Two steps: call without confirmToken to get a preview and a token (nothing is posted); show the reply to the user and get their explicit confirmation; then call again with the same arguments plus confirmToken (valid 15 minutes) to post. Review ids come from app_reviews. App Store replies need ASC_REPLY_KEY_ID/ASC_REPLY_PRIVATE_KEY (Customer Support role); Google Play replies need PLAY_REVIEWS_API and "Reply to reviews" (at most 350 characters).',
+          'Replies to an App Store or Google Play review. Writes to an external system (the reply is public and the reviewer is notified); only with ENABLE_WRITES. Two steps: call without confirmToken to get a preview and a token (nothing is posted); show the reply to the user and get their explicit confirmation; then call again with the same arguments plus confirmToken (valid 15 minutes) to post. A review that already has a reply gets the new one instead (the preview says so). Review ids come from app_reviews. App Store replies need ASC_REPLY_KEY_ID/ASC_REPLY_PRIVATE_KEY (Customer Support role); Google Play replies need PLAY_REVIEWS_API and "Reply to reviews" (at most 350 characters).',
         inputSchema: {
           app: appCommon.app,
           store: z.enum(['apple', 'play']).describe('apple = App Store, play = Google Play.'),
@@ -672,7 +689,8 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           text: z.string().min(1).max(5970).describe('The reply, plain text.'),
           confirmToken: z.string().optional().describe('From the preview, after the user confirmed. Without it nothing is posted.'),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+        // Posting replaces an existing reply, so it can destroy content.
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
       },
       async (args) => run(() => replyReview(ctx, clean(args))),
     );

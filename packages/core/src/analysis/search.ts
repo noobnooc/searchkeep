@@ -78,9 +78,16 @@ const BRANDED_NOTE = `Branded / non-branded is Google's own classification (Sear
 const SEGMENT_NOTE =
   'Country/device rows of queries and pages are the opt-in segments (GSC_SEGMENT_SITES): the top 1,000 rows per day each, for the last 3 months.';
 
+/** Most rows a time series returns: one per day for the longest window (`days` up to 3660). */
+const MAX_SERIES_ROWS = 3660;
+
 export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformanceParams) {
   const r = await resolve(ctx, p, { limit: 50 });
   const dimensions = p.dimensions ?? [];
+  // A series by date, week or month returns every period of the range unless a limit is given:
+  // the default of 50 cut a 90-day series to its oldest 50 days.
+  const timeOnly = dimensions.length > 0 && dimensions.every((d) => d === 'date' || d === 'week' || d === 'month');
+  const limit = timeOnly ? clampLimit(p.limit, rangeLength(r.range), MAX_SERIES_ROWS) : r.limit;
   for (const d of dimensions) {
     if (!DIMENSIONS.includes(d)) throw new SearchkeepError('bad_request', `Unknown dimension "${d}". Use: ${DIMENSIONS.join(', ')}.`);
   }
@@ -89,6 +96,12 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   }
   if (p.order !== undefined && p.order !== 'asc' && p.order !== 'desc')
     throw new SearchkeepError('bad_request', 'order must be asc or desc.');
+  // Search Console reports countries as ISO 3166-1 alpha-3 codes; a two-letter code matched nothing.
+  if (p.country !== undefined && !/^[a-z]{3}$/i.test(p.country.trim()))
+    throw new SearchkeepError(
+      'bad_request',
+      `country takes ISO 3166-1 alpha-3 codes as Search Console reports them (usa, gbr, deu), not "${p.country}".`,
+    );
   const hasBreakdown = Boolean(dimensions.some((d) => d === 'country' || d === 'device') || p.country || p.device);
   const hasQuery = Boolean(dimensions.includes('query') || p.queryContains || r.brand !== 'all');
   const hasPage = Boolean(dimensions.includes('page') || p.pageContains);
@@ -134,11 +147,12 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   const filters: PerformanceFilters = { brand: r.brand };
   if (p.queryContains) filters.queryContains = p.queryContains;
   if (p.pageContains) filters.pageContains = p.pageContains;
-  if (p.country) filters.country = p.country.toLowerCase();
+  if (p.country) filters.country = p.country.trim().toLowerCase();
   if (p.device) filters.device = p.device.toUpperCase();
   if (p.appearance) filters.appearance = p.appearance.toUpperCase();
   if (branded) filters.branded = branded as GoogleBranded;
-  const rows = await ctx.store.queryPerformance({
+  // One row more than returned, to tell whether the limit cut anything.
+  const fetched = await ctx.store.queryPerformance({
     siteId: r.site.id,
     source: r.source,
     searchType: r.searchType,
@@ -148,9 +162,12 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
     orderBy:
       p.orderBy ?? (dimensions.some((d) => d === 'date' || d === 'week' || d === 'month') && dimensions.length === 1 ? 'date' : 'clicks'),
     order: p.order ?? (dimensions.length === 1 && ['date', 'week', 'month'].includes(dimensions[0]!) ? 'asc' : 'desc'),
-    limit: r.limit,
+    limit: limit + 1,
   });
+  const rows = fetched.slice(0, limit);
   const notes = [...r.notes, ...searchTypeNotes(r)];
+  if (fetched.length > limit)
+    notes.push(`Only the first ${limit} rows are returned (limit); more match. Narrow the filters or raise limit.`);
   if (r.source === 'gsc' && hasQuery) notes.push(ANONYMIZED_NOTE);
   if (hasBreakdown && (hasQuery || hasPage)) notes.push(SEGMENT_NOTE);
   if (r.source === 'bing' && !hasQuery && !hasPage)

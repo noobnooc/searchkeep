@@ -459,6 +459,21 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- `query_performance` grouped by `date`, `week` or `month` returned only the oldest 50 periods: a
+  90-day series stopped 40 days short with no note, and MCP clients could not pass `limit` at all
+  (the parameter was documented but not accepted). A time series now returns every period of the
+  range (at most 3,660), `limit` works, and a note says when the limit cut rows. A two-letter
+  `country` such as `us` matched nothing without a word; it is now refused with the expected form
+  (`usa`).
+- `geo_funnel` compared steps over different days: its default window ended on the newest Cloudflare
+  day, but Search Console lags 2-3 days, so clicks looked 10-40% short. Without dates the window now
+  ends on the last day every synced step has, the answer gives each step's last day
+  (`latestDates`), and a note names a step that ends early.
+- MCP tool hints: `reply_review` is marked destructive (posting replaces an existing reply) and
+  `list_sitemaps` as reaching an external system; `list_sitemaps` no longer promises indexed counts,
+  which Google stopped reporting. The server instructions now say how rates, percentages and money
+  are expressed.
+
 - A network error, time-out or server error (HTTP 5xx) no longer makes the sync ask for shorter
   date ranges for good. Each such error split the range (30 days became 9 after one HTTP 503), and
   ranges never grow back, so a few passing errors made history need many more calls. The range is

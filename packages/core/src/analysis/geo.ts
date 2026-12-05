@@ -1,5 +1,6 @@
 import { findSite, SearchkeepError } from '../config.js';
 import { AI_REFERRER_HOSTS } from '../crawlers.js';
+import { daysBetween } from '../dates.js';
 import type { CrawlerKind, CrawlerQuery, DateRange } from '../types.js';
 import { clampLimit, resolve, type AnalysisContext, type CommonParams } from './common.js';
 
@@ -38,8 +39,17 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
   const sortBy = p.sortBy ?? 'crawled';
   if (!GEO_SORT_KEYS.includes(sortBy)) throw new SearchkeepError('bad_request', `sortBy must be one of ${GEO_SORT_KEYS.join(', ')}.`);
   const site = findSite(ctx.config, p.site);
-  // Default the window to the newest date any funnel dataset has (Cloudflare data is fresher than GSC).
-  const end = p.end ?? (p.start ? undefined : await latestOf(ctx, site.id, ['search', 'ai_crawlers', 'web_analytics', 'ai_citations']));
+  // The steps come from sources with different lags: Cloudflare has yesterday, Search Console's
+  // final data ends 2-3 days earlier. A window ending on the newest day had crawls and AI visits
+  // but no clicks for its last days, which made Clicks look 10-40% short. By default the window
+  // ends on the last day every synced step has; a source more than a week behind (one that stopped
+  // syncing) does not hold the others back, and a note names it.
+  const latest = await latestByStep(ctx, site.id);
+  const synced = [latest.crawled, latest.aiVisits, latest.clicks].filter((d): d is string => d !== null);
+  const newest = synced.length ? synced.reduce((a, b) => (a > b ? a : b)) : undefined;
+  const common = synced.length ? synced.reduce((a, b) => (a < b ? a : b)) : undefined;
+  const aligned = newest && common && daysBetween(common, newest) <= MAX_STEP_LAG_DAYS ? common : newest;
+  const end = p.end ?? (p.start ? undefined : aligned);
   const r = await resolve(ctx, { ...p, source: 'gsc', searchType: 'web', brand: 'all', ...(end ? { end } : {}) }, { limit: 50 });
   const range = r.range;
   const siteId = r.site.id;
@@ -111,6 +121,10 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
     return { step, total: reached.reduce((n, x) => n + x[step], 0), pages: reached.length };
   });
   const notes: string[] = [];
+  for (const [step, last] of Object.entries(latest) as Array<[GeoStep, string | null]>) {
+    if (last !== null && last < range.end)
+      notes.push(`${STEP_NAMES[step]} data ends on ${last}, before the window does (${range.end}): that step is short for the last days.`);
+  }
   if (totals.crawled === 0)
     notes.push(
       'No AI crawler data: set cloudflareZoneId for this site (the zone must be proxied through Cloudflare) and give the API token Zone Analytics Read.',
@@ -131,6 +145,8 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
   return {
     site: siteId,
     range,
+    /** The last day with data of each step (null: none synced yet). */
+    latestDates: latest,
     totals,
     funnel,
     pages: all.sort((a, b) => b[sortBy] - a[sortBy] || b.clicks - a.clicks).slice(0, r.limit),
@@ -237,6 +253,26 @@ export async function aiReferrals(ctx: AnalysisContext, p: AiReferralsParams) {
 }
 
 /** Newest date across the given datasets (from store coverage), or undefined when none has data. */
+/** A step whose data ends more than this many days before the newest step's does not move the default window. */
+const MAX_STEP_LAG_DAYS = 7;
+const STEP_NAMES: Record<GeoStep, string> = {
+  crawled: 'AI crawler',
+  cited: 'Imported AI citation',
+  aiVisits: 'Web Analytics',
+  clicks: 'Search Console',
+};
+
+/**
+ * The last synced day of each funnel step's source. Citations are imported by hand, so they never
+ * set the window; their date is reported all the same.
+ */
+async function latestByStep(ctx: AnalysisContext, siteId: string): Promise<Record<GeoStep, string | null>> {
+  const cov = await ctx.store.coverage(siteId);
+  const last = (dataset: string) =>
+    cov.find((c) => c.dataset === dataset && (dataset !== 'search' || c.source === 'gsc'))?.lastDate ?? null;
+  return { crawled: last('ai_crawlers'), aiVisits: last('web_analytics'), clicks: last('search'), cited: last('ai_citations') };
+}
+
 async function latestOf(ctx: AnalysisContext, siteId: string, datasets: string[]): Promise<string | undefined> {
   const cov = await ctx.store.coverage(siteId);
   const dates = cov
