@@ -4,7 +4,7 @@
  * sitemaps, and plain-text sitemaps list one URL per line. Gzipped files are
  * unpacked with DecompressionStream. Reads at most `maxBytes` per file.
  */
-import { readCapped, SourceError, type SitemapContents, type SitemapReader } from '@searchkeep/core';
+import { API_TIMEOUT_MS, networkError, readCapped, SourceError, type SitemapContents, type SitemapReader } from '@searchkeep/core';
 
 export interface SitemapReaderOptions {
   fetch?: typeof fetch;
@@ -60,13 +60,21 @@ export function createSitemapReader(opts: SitemapReaderOptions = {}): SitemapRea
         res = await f(url, {
           headers: { accept: 'application/xml, text/xml, text/plain;q=0.9, */*;q=0.5', 'user-agent': 'Searchkeep sitemap reader' },
           redirect: 'follow',
+          // The site's own server, which may be slow or stall: never let it hold a sync pass.
+          signal: AbortSignal.timeout(API_TIMEOUT_MS),
         });
       } catch (err) {
-        throw new SourceError('sitemap', 0, `network error (${err instanceof Error ? err.name : 'unknown'})`, { rateLimited: false });
+        throw networkError('sitemap', err);
       }
       // The site's own server: its errors never pause Search Console.
       if (!res.ok || !res.body) throw new SourceError('sitemap', res.status, `HTTP ${res.status}`, { rateLimited: false });
-      let { bytes, truncated } = await readCapped(res.body, max);
+      let bytes: Uint8Array;
+      let truncated: boolean;
+      try {
+        ({ bytes, truncated } = await readCapped(res.body, max));
+      } catch (err) {
+        throw networkError('sitemap', err);
+      }
       // A .xml.gz file served as-is (not with Content-Encoding, which fetch unpacks itself).
       if (bytes[0] === 0x1f && bytes[1] === 0x8b && !truncated) {
         const unpacked = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'));

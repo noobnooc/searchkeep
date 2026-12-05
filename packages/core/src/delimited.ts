@@ -17,10 +17,9 @@ export interface DelimitedOptions {
 
 const normalizeHeader = (h: string) => h.replace(/^﻿/, '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-function count(text: string, ch: string): number {
-  let n = 0;
-  for (let i = text.indexOf(ch); i !== -1; i = text.indexOf(ch, i + 1)) n++;
-  return n;
+/** The separator of a file, from its header line: tab, then comma, then semicolon. */
+function detectDelimiter(header: string): string {
+  return header.includes('\t') ? '\t' : header.includes(',') ? ',' : header.includes(';') ? ';' : '\t';
 }
 
 /** Splits one complete record (which may span lines inside quotes). */
@@ -54,7 +53,8 @@ function splitRecord(text: string, delimiter: string): string[] {
 export class DelimitedParser {
   private carry = '';
   private record = '';
-  private quotes = 0;
+  /** Inside a quoted field that continues on the next line. */
+  private inQuotes = false;
   private header: string[] | null = null;
   private delimiter: string | undefined;
   /** Data rows emitted so far. */
@@ -83,6 +83,7 @@ export class DelimitedParser {
     this.carry = '';
     if (this.record !== '') this.emit(this.record);
     this.record = '';
+    this.inQuotes = false;
     return this.rows;
   }
 
@@ -93,12 +94,34 @@ export class DelimitedParser {
 
   private line(raw: string): void {
     const text = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
-    this.record = this.record === '' && this.quotes === 0 ? text : `${this.record}\n${text}`;
-    this.quotes += count(text, '"');
-    if (this.quotes % 2 === 0) {
+    const continued = this.inQuotes;
+    this.record = continued ? `${this.record}\n${text}` : text;
+    if (this.header === null && !continued && text.trim() !== '') this.delimiter ??= detectDelimiter(text.replace(/^\uFEFF/, ''));
+    // Quotes are read the way `splitRecord` reads them: a quote opens a quoted field only at the
+    // start of a field, so a stray quote inside a value (an inch mark in `12" Ruler`, which
+    // Apple's unquoted TSV files contain) does not swallow the rows after it.
+    let inQuotes = continued;
+    let fieldStart = !continued;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i]!;
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') i++;
+          else inQuotes = false;
+        }
+      } else if (ch === '"' && fieldStart) {
+        inQuotes = true;
+        fieldStart = false;
+      } else if (ch === this.delimiter) {
+        fieldStart = true;
+      } else if (ch !== ' ' && ch !== '\t') {
+        fieldStart = false;
+      }
+    }
+    this.inQuotes = inQuotes;
+    if (!inQuotes) {
       const record = this.record;
       this.record = '';
-      this.quotes = 0;
       this.emit(record);
     }
   }
@@ -107,7 +130,7 @@ export class DelimitedParser {
     if (this.header === null) {
       if (record.trim() === '') return;
       const first = record.replace(/^﻿/, '');
-      this.delimiter ??= first.includes('\t') ? '\t' : first.includes(',') ? ',' : first.includes(';') ? ';' : '\t';
+      this.delimiter ??= detectDelimiter(first);
       this.header = splitRecord(first, this.delimiter).map(normalizeHeader);
       return;
     }

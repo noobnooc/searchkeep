@@ -5,6 +5,10 @@
  * service account). Read-only scopes only.
  */
 import {
+  DOWNLOAD_TIMEOUT_MS,
+  API_TIMEOUT_MS,
+  isTimeout,
+  networkError,
   readDelimited,
   requestJson,
   SourceError,
@@ -78,12 +82,19 @@ export function createPlayClient(opts: PlayClientOptions): PlayClient {
     } catch {
       throw new SourceError('play', 0, 'the service account key (PLAY_PRIVATE_KEY, or GSC_PRIVATE_KEY) could not be imported');
     }
-    const res = await f(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
-    });
-    const text = await res.text();
+    let res: Response;
+    let text: string;
+    try {
+      res = await f(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      });
+      text = await res.text();
+    } catch (err) {
+      throw networkError('play', err, 'token exchange failed');
+    }
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;
       try {
@@ -179,9 +190,9 @@ export function createPlayClient(opts: PlayClientOptions): PlayClient {
       const url = `${STORAGE}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}?alt=media`;
       let res: Response;
       try {
-        res = await f(url, { headers: { authorization: `Bearer ${await token()}` } });
+        res = await f(url, { headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
       } catch (err) {
-        throw new SourceError('play', 0, `report download failed (${err instanceof Error ? err.name : 'network error'})`);
+        throw networkError('play', err, 'report download failed');
       }
       if (!res.ok || !res.body) {
         await res.body?.cancel().catch(() => undefined);
@@ -189,16 +200,24 @@ export function createPlayClient(opts: PlayClientOptions): PlayClient {
           rateLimited: res.status === 429,
         });
       }
-      return readDelimited(res.body, onRow);
+      try {
+        return await readDelimited(res.body, onRow);
+      } catch (err) {
+        if (isTimeout(err)) throw networkError('play', err, 'report download failed');
+        throw err;
+      }
     },
 
     async canRead(bucket, name) {
       const url = `${STORAGE}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}?alt=media`;
       let res: Response;
       try {
-        res = await f(url, { headers: { authorization: `Bearer ${await token()}`, range: 'bytes=0-0' } });
+        res = await f(url, {
+          headers: { authorization: `Bearer ${await token()}`, range: 'bytes=0-0' },
+          signal: AbortSignal.timeout(API_TIMEOUT_MS),
+        });
       } catch (err) {
-        throw new SourceError('play', 0, `report download failed (${err instanceof Error ? err.name : 'network error'})`);
+        throw networkError('play', err, 'report download failed');
       }
       await res.body?.cancel().catch(() => undefined);
       if (res.ok) return true;

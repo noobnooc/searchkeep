@@ -325,6 +325,19 @@ describe('requestJson', () => {
     const plain = await requestJson('x', 'https://x.test/', { fetch: custom }).catch((e: unknown) => e);
     expect(isRateLimited(plain)).toBe(false);
   });
+
+  it('gives up on a call that does not answer in time and retries it like a network error', async () => {
+    let calls = 0;
+    // Answers only by failing when the request is aborted, like a stalled upstream.
+    const hang = ((_url: string, init?: RequestInit) => {
+      calls++;
+      return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+    }) as unknown as typeof fetch;
+    const err = await requestJson('x', 'https://x.test/', { fetch: hang, timeoutMs: 20 }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 0, message: 'x: network error (timed out)' });
+    expect(isRateLimited(err)).toBe(false);
+    expect(calls).toBe(2);
+  });
 });
 
 describe('geoFunnel', () => {

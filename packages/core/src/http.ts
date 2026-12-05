@@ -37,6 +37,27 @@ export interface RequestOptions {
   fetch?: typeof fetch;
   /** Recognizes an API's own rate-limit errors (some APIs answer 400 instead of 429). */
   rateLimited?: (status: number, body: string) => boolean;
+  /** Time limit for one attempt, response body included. Default `API_TIMEOUT_MS`. */
+  timeoutMs?: number;
+}
+
+/**
+ * Longest wait for one JSON API call, response body included. Workers' fetch has no time limit of
+ * its own, so a stalled upstream would otherwise hold a sync pass (and "Sync now") until the
+ * runtime ends it.
+ */
+export const API_TIMEOUT_MS = 60_000;
+/** Longest wait for one report, file or sitemap download, body included. */
+export const DOWNLOAD_TIMEOUT_MS = 120_000;
+
+/** True when `err` is the abort of a time limit (`AbortSignal.timeout`) or another abort. */
+export function isTimeout(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+}
+
+/** A `SourceError` for a failed connection or a time limit; status 0, retried like other network errors. */
+export function networkError(source: string, err: unknown, what = 'network error'): SourceError {
+  return new SourceError(source, 0, isTimeout(err) ? `${what} (timed out)` : `${what} (${err instanceof Error ? err.name : 'unknown'})`);
 }
 
 /** Longest `Retry-After` worth waiting for inside one request; longer waits are left to the caller. */
@@ -67,8 +88,10 @@ export async function requestJson<T>(
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * 2 ** (attempt - 1)));
     let res: Response;
+    let text: string;
     try {
       res = await f(url, {
+        signal: AbortSignal.timeout(opts.timeoutMs ?? API_TIMEOUT_MS),
         method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),
         headers: {
           accept: 'application/json',
@@ -77,11 +100,11 @@ export async function requestJson<T>(
         },
         ...(opts.body !== undefined ? { body: typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body) } : {}),
       });
+      text = await res.text();
     } catch (err) {
-      lastErr = new SourceError(source, 0, `network error (${err instanceof Error ? err.name : 'unknown'})`);
+      lastErr = networkError(source, err);
       continue;
     }
-    const text = await res.text();
     if (res.ok) {
       if (text === '') return undefined as T;
       try {

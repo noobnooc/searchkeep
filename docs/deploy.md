@@ -976,8 +976,13 @@ How the sync works:
   day, so one request covers up to 30 days of Search Console, 30 days of AI crawler requests or 90
   days of Web Analytics. A day without Search Console data costs nothing extra; a range with more
   rows than one request returns (or than a tenth of `SYNC_DAILY_WRITE_BUDGET`), or one the API
-  refuses, is split into shorter ranges for the next pass, down to single days. The per-day limit
-  `GSC_ROWS_PER_DAY` applies as before.
+  refuses, is split into shorter ranges for the next pass, down to single days. A network error,
+  time-out or server error (HTTP 5xx) is retried later with the same range, and splits it only if it
+  happens on three attempts in a row. The per-day limit `GSC_ROWS_PER_DAY` applies as before.
+- **One pass at a time:** a pass holds a lease in D1 while it runs. "Sync now" while the cron's pass
+  runs (or the other way round) does nothing and says "Another sync pass is running"; the running pass
+  continues. Every call to an API has a time limit (60 seconds, 2 minutes for report downloads), so
+  a stalled upstream cannot hold a pass.
 - **The latest days first, for every site:** GSC re-pulls the last 4 days (its data lags 2–3 days)
   and fills gaps of up to 30 days; the GSC sitemap snapshot and Bing (traffic, queries, pages, crawl
   issues) are refreshed in full once a day; Cloudflare adds each missing day of AI crawler requests

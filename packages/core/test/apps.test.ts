@@ -75,6 +75,29 @@ describe('delimited reader', () => {
     ]);
   });
 
+  it('keeps reading after a stray quote inside an unquoted value', () => {
+    const rows: Array<Record<string, string>> = [];
+    const p = new DelimitedParser((r) => rows.push(r));
+    // Apple's TSV files do not quote: an inch mark in a title is just a character.
+    p.push('Title\tUnits\n12" Ruler Pack\t3\nApp B\t4\nSay "hi"\t5\n');
+    expect(p.end()).toBe(3);
+    expect(rows).toEqual([
+      { title: '12" Ruler Pack', units: '3' },
+      { title: 'App B', units: '4' },
+      { title: 'Say "hi"', units: '5' },
+    ]);
+    // A quoted field still spans lines, also when split across chunks; a blank first line is skipped.
+    const quoted: Array<Record<string, string>> = [];
+    const q = new DelimitedParser((r) => quoted.push(r));
+    q.push('\nA,B\n1, "x\n');
+    q.push('y ""z"""\n2,ok\n');
+    expect(q.end()).toBe(2);
+    expect(quoted).toEqual([
+      { a: '1', b: 'x\ny "z"' },
+      { a: '2', b: 'ok' },
+    ]);
+  });
+
   it('reads gzip-compressed UTF-8 and UTF-16 files, split anywhere', async () => {
     const text = 'Date\tCounts\n2026-10-01\t3\n2026-10-02\t4\n';
     const gz = await gzip(new TextEncoder().encode(text));

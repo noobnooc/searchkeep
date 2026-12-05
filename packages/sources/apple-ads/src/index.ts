@@ -6,6 +6,8 @@
  * access token, cached per isolate for its lifetime. Nothing is created, changed or deleted.
  */
 import {
+  API_TIMEOUT_MS,
+  networkError,
   requestJson,
   SourceError,
   type AppleAdsClient,
@@ -166,11 +168,14 @@ export function createAppleAdsClient(opts: AppleAdsClientOptions): AppleAdsClien
       res = await f(`${TOKEN_URL}?${qs.toString()}`, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
       });
     } catch (err) {
-      throw new SourceError('appleads', 0, `token request failed (${err instanceof Error ? err.name : 'network error'})`);
+      throw networkError('appleads', err, 'token request failed');
     }
-    const text = await res.text();
+    const text = await res.text().catch((err: unknown) => {
+      throw networkError('appleads', err, 'token request failed');
+    });
     // The client secret is never put into a message.
     if (!res.ok) throw new SourceError('appleads', res.status, `token exchange failed (${describe(res.status, text)})`);
     const j = JSON.parse(text) as { access_token: string; expires_in: number };

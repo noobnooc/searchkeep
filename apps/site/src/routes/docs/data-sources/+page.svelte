@@ -90,7 +90,13 @@
     <strong>Many days per request.</strong> Search Console and Cloudflare answer for a date range with one row per day,
     so one request covers up to 30 days of Search Console, 30 days of AI crawler requests or 90 days of Web Analytics.
     A range with more rows than one request returns, or one the API refuses, is split into shorter ranges, down to single
-    days; <code>GSC_ROWS_PER_DAY</code> still applies per day.
+    days; <code>GSC_ROWS_PER_DAY</code> still applies per day. A network error, time-out or server error is retried
+    with the same range, which is split only after three failures in a row.
+  </li>
+  <li>
+    <strong>One pass at a time.</strong> A pass holds a lease in D1 while it runs, so “Sync now” during the cron’s pass
+    does nothing and says so. Every API call has a time limit (60 seconds, 2 minutes for report downloads), so a stalled
+    upstream cannot hold a pass.
   </li>
   <li>
     <strong>Rate limits pause one source.</strong> When an API rate-limits Searchkeep (Bing does this quickly), that
