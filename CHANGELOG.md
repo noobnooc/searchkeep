@@ -26,6 +26,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `pnpm test` checks the website's facts against the code: the tool list in
+  `apps/site/src/lib/content.ts` must name exactly the MCP server's tools with the same read-only
+  flags, and its secrets table must cover every secret in the configuration reference of
+  `docs/deploy.md` and no other (`apps/cloudflare/test/site-facts.test.ts`).
+
 - The website's deploy guide covers apps: step 7 has an optional "Apps: App Store and Google Play"
   part (the read-only App Store Connect key, starting App Store reports with a temporary Admin key,
   and the Google Play service account and reports bucket) with troubleshooting for empty app data,
