@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's deploy guide covers apps: step 7 has an optional "Apps: App Store and Google Play"
+  part (the read-only App Store Connect key, starting App Store reports with a temporary Admin key,
+  and the Google Play service account and reports bucket) with troubleshooting for empty app data,
+  and the Data sources page links to it instead of a "step 14a" that only exists in
+  `docs/deploy.md`.
+
 - The website now says what Searchkeep does for apps: the home page, the docs introduction and the
   site description name App Store Connect and the Google Play Console, and the Data sources page
   lists its App stores section in the table of contents. The read-only principle names both write
