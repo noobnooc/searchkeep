@@ -59,6 +59,16 @@ read -rs BING_KEY && curl -s "https://ssl.bing.com/webmaster/api.svc/json/GetUse
   const sitesSecret = `jq -e 'type=="array" and length>0 and all(.[]; .domain)' sites.json   # prints true
 npx wrangler secret put SITES --name searchkeep < sites.json`;
 
+  const ascSecrets = `npx wrangler secret put ASC_KEY_ID --name searchkeep
+npx wrangler secret put ASC_ISSUER_ID --name searchkeep
+npx wrangler secret put ASC_PRIVATE_KEY --name searchkeep < AuthKey_ABC123DEF4.p8
+
+# Optional: exact App Store revenue per product
+npx wrangler secret put ASC_VENDOR_NUMBER --name searchkeep`;
+
+  const playSecret = `# The Cloud Storage URI copied from Download reports; only the bucket name is used.
+npx wrangler secret put PLAY_REPORTS_BUCKET --name searchkeep   # e.g. gs://pubsite_prod_rev_01234567890123456789/stats/installs/`;
+
   const firstSync = `# From a machine with cloudflared; it opens a browser to sign in through Access.
 cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
 </script>
@@ -275,8 +285,8 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
 <h2 id="credentials">7. Add credentials</h2>
 <p>
   The Cloudflare token is required: Searchkeep uses it to check your Access setup, and stays in
-  <code>oauth_disabled</code> without it. Search Console and Bing are optional and independent; connect what you have and
-  add the rest later. Setting a secret deploys a new version of the Worker within seconds; no build is needed.
+  <code>oauth_disabled</code> without it. Search Console, Bing and the app stores are optional and independent; connect what
+  you have and add the rest later. Setting a secret deploys a new version of the Worker within seconds; no build is needed.
 </p>
 
 <h3 id="cred-cloudflare">Cloudflare account ID and API token</h3>
@@ -361,6 +371,54 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
   <a href="/docs/configuration#secrets">Configuration</a>.
 </p>
 
+<h3 id="cred-apps">Apps: App Store and Google Play (optional)</h3>
+<p>
+  Skip this if you have no apps. Apps are kept apart from your sites: each has a name, its App Store Apple ID, its Google
+  Play package name, or both, and optionally one of your sites. Add them in <strong>Settings → Apps → Add app</strong>,
+  or describe them in the <code>APPS</code> secret (see <a href="/docs/configuration#secrets">Configuration</a>). This
+  is a summary; the runbook’s
+  <a href="{GITHUB.deployRunbook}#14a-apps-app-store-and-google-play-optional">step 14a</a> has every detail, including
+  the optional extras (store changes, Google Play reviews every 4 hours, framework reports, Apple Ads and the public App
+  Store feeds plugin).
+</p>
+<Callout kind="human" title="Human step: a read-only App Store Connect key">
+  <p>
+    In App Store Connect, open <strong>Users and Access → Integrations → App Store Connect API → Team Keys → Generate API
+    Key</strong>, name it <code>Searchkeep</code>, choose the <strong>Sales and Reports</strong> role (never Admin) and
+    download the <code>.p8</code> file, which Apple offers only once. The Issuer ID is shown above the table.
+  </p>
+</Callout>
+<CodeBlock lang="bash" code={ascSecrets} />
+<Callout kind="human" title="Human step: start App Store reports, once per app">
+  <p>
+    Apple generates analytics reports only after a request made with an <strong>Admin</strong> key, and Searchkeep never
+    stores one. Generate a second, temporary Team Key with the Admin role, then in the dashboard open
+    <strong>Settings → Apps → Start App Store reports</strong>, choose its <code>.p8</code> file, enter its key ID and
+    the Issuer ID, and press <strong>Start reports</strong> (keep <strong>Also request history</strong> checked). Revoke
+    the Admin key right away. It is sent only to Apple, for that one request; only the request ids are saved. The first
+    reports arrive within 24-48 hours.
+  </p>
+</Callout>
+<Callout kind="human" title="Human step: Google Play reports">
+  <p>
+    In the Play Console, open <strong>Users and permissions → Invite new users</strong>, enter the service account’s email
+    (the Search Console one, or another set as <code>PLAY_CLIENT_EMAIL</code> and <code>PLAY_PRIVATE_KEY</code>), grant
+    <strong>View app information and download bulk reports (read-only)</strong> under Account permissions, and invite
+    it; access can take up to 24 hours. For revenue and subscriptions, also grant <strong>View financial data, orders
+    and cancellation survey responses</strong>. For crash and ANR rates, enable the
+    <strong>Google Play Developer Reporting API</strong> in the service account’s Google Cloud project. Then copy the
+    URI from <strong>Download reports → Statistics → Copy Cloud Storage URI</strong>.
+  </p>
+</Callout>
+<CodeBlock lang="bash" code={playSecret} />
+<p>
+  <strong>Verify:</strong> after step 8, <code>setup_status</code> reports <code>config.asc</code>,
+  <code>config.play</code>, <code>probe.asc</code> and <code>probe.play</code> as <code>ok</code> (<code>probe.play</code>
+  warns until the Play Console has written its first files), and <code>list_apps</code> shows
+  <code>appStoreReports.started: true</code>. App Store data is complete 2-5 days after a day ends, Google Play’s 3-7
+  days.
+</p>
+
 <h2 id="verify">8. Verify and run the first sync</h2>
 <p>
   Open the dashboard and its status page: it reads <code>GET /api/status</code>, which answers in every state once you
@@ -416,6 +474,10 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
   <li>creating the read-only Cloudflare API token (recommended as a human step);</li>
   <li>adding the service account in Search Console (and creating it, if the agent has no <code>gcloud</code>);</li>
   <li>generating the Bing Webmaster Tools API key;</li>
+  <li>
+    for apps: creating the App Store Connect key, starting App Store reports with a temporary Admin key, and inviting the
+    service account in the Play Console;
+  </li>
   <li>signing in through Access when you connect an MCP client or open the dashboard.</li>
 </ol>
 <Callout kind="warning" title="Keep secrets out of the chat">
@@ -456,6 +518,20 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
     For GSC, confirm the service account was added to that exact property and that <code>gscProperty</code> matches it
     (<code>sc-domain:</code> for domain properties). For Bing, confirm <code>bingSiteUrl</code> matches the site as
     registered. For AI crawler data, confirm the zone is proxied and the token has Zone Analytics Read.
+  </dd>
+  <dt>App Store data stays empty</dt>
+  <dd>
+    If <code>list_apps</code> shows <code>appStoreReports.started: false</code>, start App Store reports (see
+    <a href="#cred-apps">Apps</a>). If <code>probe.asc</code> fails, check the three <code>ASC_*</code> secrets;
+    <code>ASC_PRIVATE_KEY</code> must be the whole <code>.p8</code> file, including its <code>BEGIN</code> and
+    <code>END</code> lines. Right after starting reports, Apple needs 24-48 hours for the first ones.
+  </dd>
+  <dt>Google Play data stays empty</dt>
+  <dd>
+    The Play Console writes its files a day or two after an app’s first installs, and a newly invited service account
+    can take up to 24 hours to get access. HTTP 403 from <code>probe.play</code> means the service account is not
+    invited or lacks the bulk reports permission, or <code>PLAY_REPORTS_BUCKET</code> belongs to another developer
+    account.
   </dd>
   <dt>The build log says the remote migration was skipped</dt>
   <dd>

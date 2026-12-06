@@ -301,7 +301,7 @@
 <p>
   Apps are a separate kind of property, kept apart from sites. Each app has an App Store Apple ID, a Google Play package
   name, or both, and can be linked to one of your sites so that referrals from it are marked as your own. See
-  <a href="/docs/deploy">the deploy runbook</a> (step 14a) for the keys and permissions.
+  <a href="/docs/deploy#cred-apps">the deploy guide</a> for the keys and permissions.
 </p>
 <h3 id="asc">App Store Connect</h3>
 <p>
