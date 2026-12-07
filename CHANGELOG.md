@@ -66,13 +66,18 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
   do by hand.
-- `hono` is updated to 4.13.19 (patch release); nothing to do by hand.
+- `hono` is updated to 4.13.23 and `@cfworker/json-schema` to 4.1.7 (patch releases); nothing to
+  do by hand.
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
   advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The Worker never spawns processes, so it
   was not exposed; nothing to do by hand.
+- `dependency-cruiser`, which `pnpm lint` uses to enforce the package boundaries, is updated to
+  18.9.0; no configuration change and nothing to do by hand.
 - The README's JSON API list now covers every route the Worker serves: the app routes, the newer
   site routes (`/api/search-crawlers`, `/api/index-coverage`, `/api/discover`), the routes for sites
   and apps managed in the dashboard, and `/robots.txt` in the route table.
+- `wrangler`, which Workers Builds uses to build and deploy the Worker, is updated to 4.171.0;
+  nothing to do by hand.
 - The website's Configuration, MCP and Deploy docs and `llms.txt` now name both write tools,
   `submit_sitemap` and `reply_review`, and the permissions each needs; they no longer call
   `submit_sitemap` the only write. `docs/deploy.md` step 15 gives the current tool counts.
