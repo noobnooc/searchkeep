@@ -70,6 +70,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
   advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The Worker never spawns processes, so it
   was not exposed; nothing to do by hand.
+- `dependency-cruiser`, which `pnpm lint` uses to enforce the package boundaries, is updated to
+  18.9.0; no configuration change and nothing to do by hand.
 - The README's JSON API list now covers every route the Worker serves: the app routes, the newer
   site routes (`/api/search-crawlers`, `/api/index-coverage`, `/api/discover`), the routes for sites
   and apps managed in the dashboard, and `/robots.txt` in the route table.
