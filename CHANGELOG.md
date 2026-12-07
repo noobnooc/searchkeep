@@ -63,6 +63,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   visits), instead of summing the step over all pages. `geo_funnel` and `/api/geo-funnel` return
   this as a new `funnel` array; `totals` still sums each step over all pages, and the dashboard
   shows it on hover.
+- Development tools are updated: `prettier` 3.10.2, `@cloudflare/workers-types` 5.20261202.1,
+  `@sveltejs/vite-plugin-svelte` 7.3.3 and `svelte-check` 4.7.9; nothing to do by hand.
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
   do by hand.
