@@ -83,6 +83,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - The website's Configuration, MCP and Deploy docs and `llms.txt` now name both write tools,
   `submit_sitemap` and `reply_review`, and the permissions each needs; they no longer call
   `submit_sitemap` the only write. `docs/deploy.md` step 15 gives the current tool counts.
+- `svelte` is updated to 5.60.2 and `vite` to 8.4.1 (dashboard and website builds); nothing to do
+  by hand.
 
 ### Added
 
