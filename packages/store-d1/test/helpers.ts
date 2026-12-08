@@ -10,9 +10,19 @@ afterAll(async () => {
 /** A fresh, empty local D1 database (Miniflare, in memory). */
 export async function freshD1(migrate = true): Promise<D1Database> {
   const mf = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null) } }',
-    d1Databases: { DB: crypto.randomUUID() },
+    workers: [
+      {
+        config: {
+          name: 'test',
+          compatibilityDate: '2026-10-01',
+          manifest: {
+            mainModule: 'index.js',
+            modules: { 'index.js': { type: 'esm', contents: 'export default { fetch() { return new Response(null) } }' } },
+          },
+          env: { DB: { type: 'd1', id: crypto.randomUUID() } },
+        },
+      },
+    ],
   });
   instances.push(mf);
   const db = (await mf.getD1Database('DB')) as unknown as D1Database;

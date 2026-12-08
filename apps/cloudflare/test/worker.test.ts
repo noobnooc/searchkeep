@@ -46,7 +46,18 @@ function mockFetch() {
 }
 
 async function makeEnv(extra: Partial<Env> = {}): Promise<Env> {
-  const mf = new Miniflare({ modules: true, script: 'export default {}', d1Databases: { DB: crypto.randomUUID() } });
+  const mf = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: 'test',
+          compatibilityDate: '2026-10-01',
+          manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: 'export default {}' } } },
+          env: { DB: { type: 'd1', id: crypto.randomUUID() } },
+        },
+      },
+    ],
+  });
   mfs.push(mf);
   return {
     DB: (await mf.getD1Database('DB')) as unknown as D1Database,
