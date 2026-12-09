@@ -210,6 +210,12 @@ describe('cron', () => {
     resetAccessCaches();
     expect(await scheduledSync(env, new Date('2026-12-01T12:00:00Z'))).toMatch(/^skipped: could not verify Access/);
     expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    // A dashboard request that sees Access set up resets the failure clock.
+    expect(await store.getMeta('readiness:access-check-failing-since')).not.toBeNull();
+    apiDown = false;
+    resetAccessCaches();
+    await call(env, '/api/status', { headers: { 'cf-access-jwt-assertion': await jwt() } });
+    expect(await store.getMeta('readiness:access-check-failing-since')).toBeNull();
     // The API answers again: the next pass syncs and the failure clock starts over.
     apiDown = false;
     resetAccessCaches();

@@ -517,7 +517,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - A passing Cloudflare API problem (network error, time-out, HTTP 429 or 5xx) during the cron's
   Access check no longer switches the sync off until the dashboard is opened again. The pass is
   skipped and the ready flag kept; only an answer from the API (application missing, Managed OAuth
-  off, a broad policy, a refused token) locks right away, and 24 hours of failed checks lock too.
+  off, a broad policy, a refused token) locks right away, and 24 hours of failed checks lock too
+  (a dashboard request that finds Access set up starts that clock afresh).
   The Access check also reads an application's reusable policies at the same time instead of one
   after another.
 

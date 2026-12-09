@@ -174,6 +174,11 @@ const DEV_READINESS = (): ReadinessReport =>
     inspection: { appFound: true, managedOAuthEnabled: true, broadPolicyReasons: [] },
   });
 
+/** Meta key: when the cron's Access check started failing for transient reasons. */
+const ACCESS_CHECK_FAILING_KEY = 'readiness:access-check-failing-since';
+/** How long transient Access check failures may last before the cron locks anyway. */
+const ACCESS_CHECK_GRACE_MS = 24 * 60 * 60_000;
+
 /**
  * Remembers in D1 whether the deployment has reached `ready`; cron syncs only
  * while it is set. The in-memory copy expires quickly because cron (possibly in
@@ -187,6 +192,8 @@ async function recordReadiness(db: D1Database, store: D1Store, report: Readiness
   const current = (await store.getMeta(READY_FLAG_KEY)) !== null;
   if (ready && !current) await store.setMeta(READY_FLAG_KEY, report.checkedAt);
   if (!ready && current) await store.deleteMeta(READY_FLAG_KEY);
+  // Access answered and is set up: a later outage starts its 24-hour clock afresh.
+  if (ready) await store.deleteMeta(ACCESS_CHECK_FAILING_KEY);
   readyFlagCache.set(db, { ready, at: Date.now() });
 }
 
@@ -932,11 +939,6 @@ app.all('*', async (c) => {
 
 // Cron -----------------------------------------------------------------------
 
-/** Meta key: when the cron's Access check started failing for transient reasons. */
-const ACCESS_CHECK_FAILING_KEY = 'readiness:access-check-failing-since';
-/** How long transient Access check failures may last before the cron locks anyway. */
-const ACCESS_CHECK_GRACE_MS = 24 * 60 * 60_000;
-
 export async function scheduledSync(env: Env, now = new Date()): Promise<string> {
   await ensureMigrated(env.DB);
   const store = new D1Store(env.DB);
@@ -953,8 +955,11 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
     // The API did not answer, so this pass cannot confirm Access is still in place: skip it but keep
     // the flag, unless the check has been failing for a whole day.
     const since = await store.getMeta(ACCESS_CHECK_FAILING_KEY);
-    if (!since) await store.setMeta(ACCESS_CHECK_FAILING_KEY, now.toISOString());
-    else if (now.getTime() - Date.parse(since) >= ACCESS_CHECK_GRACE_MS) {
+    if (!since) {
+      await store.setMeta(ACCESS_CHECK_FAILING_KEY, now.toISOString());
+      // So the next dashboard request that sees `ready` clears the clock again.
+      readyFlagCache.delete(env.DB);
+    } else if (now.getTime() - Date.parse(since) >= ACCESS_CHECK_GRACE_MS) {
       await store.deleteMeta(READY_FLAG_KEY);
       await store.deleteMeta(ACCESS_CHECK_FAILING_KEY);
       readyFlagCache.delete(env.DB);
