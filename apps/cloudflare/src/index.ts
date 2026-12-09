@@ -932,6 +932,11 @@ app.all('*', async (c) => {
 
 // Cron -----------------------------------------------------------------------
 
+/** Meta key: when the cron's Access check started failing for transient reasons. */
+const ACCESS_CHECK_FAILING_KEY = 'readiness:access-check-failing-since';
+/** How long transient Access check failures may last before the cron locks anyway. */
+const ACCESS_CHECK_GRACE_MS = 24 * 60 * 60_000;
+
 export async function scheduledSync(env: Env, now = new Date()): Promise<string> {
   await ensureMigrated(env.DB);
   const store = new D1Store(env.DB);
@@ -944,6 +949,20 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
   }
   // Re-check through the API: if Access was turned off or loosened, lock again.
   const inspection = await inspectAccess(config);
+  if (inspection.transient) {
+    // The API did not answer, so this pass cannot confirm Access is still in place: skip it but keep
+    // the flag, unless the check has been failing for a whole day.
+    const since = await store.getMeta(ACCESS_CHECK_FAILING_KEY);
+    if (!since) await store.setMeta(ACCESS_CHECK_FAILING_KEY, now.toISOString());
+    else if (now.getTime() - Date.parse(since) >= ACCESS_CHECK_GRACE_MS) {
+      await store.deleteMeta(READY_FLAG_KEY);
+      await store.deleteMeta(ACCESS_CHECK_FAILING_KEY);
+      readyFlagCache.delete(env.DB);
+      return `locked: the Access check has failed since ${since}`;
+    }
+    return `skipped: could not verify Access (${inspection.error ?? 'transient error'})`;
+  }
+  await store.deleteMeta(ACCESS_CHECK_FAILING_KEY);
   const report = evaluateReadiness({
     configured: Boolean(config.access.teamDomain && config.access.aud),
     identityOk: true,

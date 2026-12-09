@@ -145,7 +145,8 @@ and the retry applied the migration. A deployed Worker served the public setup p
   the `Cf-Access-Jwt-Assertion` JWT against your team domain's JWKS and your application's AUD tag.
 - **Lock until ready**: until Access and Managed OAuth are configured correctly and the policy is
   tight, the dashboard only shows a setup guide, the API and MCP refuse requests, and the cron does
-  not sync. Each cron pass re-checks Access through the API and locks again if it was loosened.
+  not sync. Each cron pass re-checks Access through the API and locks again if it was loosened. A
+  pass during a passing API outage is skipped instead; the cron locks only after a day of failures.
 - **Portable core**: `packages/core` uses only Web standard APIs (fetch, Request/Response,
   WebCrypto). Platform-specific code lives only in `apps/cloudflare` and `packages/store-d1`, so a
   Node runtime or a Postgres store can be added later without rewriting the core.

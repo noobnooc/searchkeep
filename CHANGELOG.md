@@ -503,6 +503,13 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- A passing Cloudflare API problem (network error, time-out, HTTP 429 or 5xx) during the cron's
+  Access check no longer switches the sync off until the dashboard is opened again. The pass is
+  skipped and the ready flag kept; only an answer from the API (application missing, Managed OAuth
+  off, a broad policy, a refused token) locks right away, and 24 hours of failed checks lock too.
+  The Access check also reads an application's reusable policies at the same time instead of one
+  after another.
+
 - Follow-ups to the sync and MCP fixes above. A sync pass now holds its lease for 14 minutes: the
   time budget is checked between steps, so one step with several slow report downloads could
   outlast the old lease and let "Sync now" start a second pass; a pass the runtime stopped still

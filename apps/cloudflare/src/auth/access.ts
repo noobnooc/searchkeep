@@ -9,6 +9,7 @@ import {
   OidcVerifier,
   PUBLIC_EMAIL_DOMAINS,
   safeMessage,
+  SourceError,
   type AccessInspection,
   type AuthResult,
   type ReadinessReport,
@@ -87,12 +88,10 @@ export async function inspectAccess(
       };
     } else {
       const app = found.oauth_configuration === undefined || !found.policies ? await cf.getAccessApp(accountId, found.id) : found;
-      let policies: AccessPolicy[] = [];
       const attached = app.policies ?? [];
-      for (const p of attached) {
-        if (p.decision && p.include) policies.push(p as AccessPolicy);
-        else policies.push(await cf.getReusablePolicy(accountId, p.id));
-      }
+      let policies: AccessPolicy[] = await Promise.all(
+        attached.map((p) => (p.decision && p.include ? (p as AccessPolicy) : cf.getReusablePolicy(accountId, p.id))),
+      );
       if (attached.length === 0) policies = await cf.listAccessAppPolicies(accountId, app.id).catch(() => []);
       value = {
         appFound: true,
@@ -106,11 +105,17 @@ export async function inspectAccess(
       managedOAuthEnabled: false,
       broadPolicyReasons: [],
       error: `Could not read the Access application: ${safeMessage(err)}`,
+      ...(isTransient(err) ? { transient: true } : {}),
     };
   }
   // Do not cache transient failures for long.
   inspectionCache = { key, at: value.error ? Date.now() - INSPECTION_TTL_MS + 30_000 : Date.now(), value };
   return value;
+}
+
+/** A failure that says nothing about the Access setup: no answer, a time-out, throttling or a server error. */
+function isTransient(err: unknown): boolean {
+  return err instanceof SourceError && (err.status === 0 || err.status === 429 || err.status >= 500);
 }
 
 export async function readinessFor(auth: AuthResult, config: SearchkeepConfig, opts: { refresh?: boolean } = {}): Promise<ReadinessReport> {
