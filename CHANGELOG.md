@@ -110,6 +110,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   to turn it off. No new secret or permission: the existing read-only Search Console access covers
   it (#110).
 
+- `geo_funnel` and the dashboard's GEO funnel show Google's AI Overviews and AI Mode next to the
+  funnel: each page has `googleAiClicks` and `googleAiImpressions`, the result has their sums in
+  `googleAi`, and the pages can be sorted by them. The dashboard adds an "AI Overviews" column once
+  Search Console reports any. The funnel steps and totals are unchanged (#110).
+
 - Two read-only MCP tools for data the dashboard already showed: `ai_referrals` (visits that AI
   assistants such as ChatGPT and Perplexity sent, by assistant, page or date) and `technical` (Core
   Web Vitals per page with p75 LCP, INP and CLS rated against Google's thresholds, and Bing crawl

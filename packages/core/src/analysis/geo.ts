@@ -1,11 +1,11 @@
 import { findSite, SearchkeepError } from '../config.js';
 import { AI_REFERRER_HOSTS } from '../crawlers.js';
 import { daysBetween } from '../dates.js';
-import type { CrawlerKind, CrawlerQuery, DateRange } from '../types.js';
+import { GSC_GENERATIVE_AI_SINCE, type CrawlerKind, type CrawlerQuery, type DateRange } from '../types.js';
 import { clampLimit, resolve, type AnalysisContext, type CommonParams } from './common.js';
 
 /** Keys the per-page funnel rows can be sorted by, descending. */
-export const GEO_SORT_KEYS = ['crawled', 'cited', 'aiVisits', 'clicks', 'impressions'] as const;
+export const GEO_SORT_KEYS = ['crawled', 'cited', 'aiVisits', 'clicks', 'impressions', 'googleAiClicks', 'googleAiImpressions'] as const;
 export type GeoSortKey = (typeof GEO_SORT_KEYS)[number];
 
 /** The funnel's steps, in order. */
@@ -33,7 +33,9 @@ const CRAWLER_GROUPS: CrawlerQuery['groupBy'] = ['crawler', 'operator', 'purpose
  * Per page: crawled by AI bots → cited by AI answers → visited from AI
  * assistants → clicked from search. The steps come from different sources and
  * are joined on the normalized page path. `totals` sums each step over all
- * pages; `funnel` follows pages through the steps.
+ * pages; `funnel` follows pages through the steps. Next to the steps, each page
+ * has Google's generative AI clicks and impressions (AI Overviews and AI Mode,
+ * Search Console's `generativeAi` scope), and `googleAi` sums them.
  */
 export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
   const sortBy = p.sortBy ?? 'crawled';
@@ -55,7 +57,7 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
   const range = r.range;
   const siteId = r.site.id;
   const big = 5000;
-  const [crawled, cited, referrals, gscPages, bingPages] = await Promise.all([
+  const [crawled, cited, referrals, gscPages, bingPages, googleAiPages] = await Promise.all([
     ctx.store.queryCrawlers({ siteId, range, groupBy: ['path'], limit: big, ...(p.pageContains ? { pathContains: p.pageContains } : {}) }),
     ctx.store.queryAiCitations(siteId, range, big),
     ctx.store.queryReferrals({ siteId, range, refererHosts: AI_HOSTS, groupBy: ['path'], limit: big }),
@@ -75,6 +77,16 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
       filters: p.pageContains ? { pageContains: p.pageContains } : {},
       limit: big,
     }),
+    // Google's AI Overviews and AI Mode in web search: part of the GSC clicks and impressions above.
+    ctx.store.queryPerformance({
+      siteId,
+      source: 'gsc',
+      scope: 'generativeAi',
+      range,
+      dimensions: ['page'],
+      filters: p.pageContains ? { pageContains: p.pageContains } : {},
+      limit: big,
+    }),
   ]);
   interface Row {
     page: string;
@@ -83,12 +95,14 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
     aiVisits: number;
     clicks: number;
     impressions: number;
+    googleAiClicks: number;
+    googleAiImpressions: number;
   }
   const rows = new Map<string, Row>();
   const get = (page: string): Row => {
     let row = rows.get(page);
     if (!row) {
-      row = { page, crawled: 0, cited: 0, aiVisits: 0, clicks: 0, impressions: 0 };
+      row = { page, crawled: 0, cited: 0, aiVisits: 0, clicks: 0, impressions: 0, googleAiClicks: 0, googleAiImpressions: 0 };
       rows.set(page, row);
     }
     return row;
@@ -103,7 +117,17 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
     row.clicks += g.clicks;
     row.impressions += g.impressions;
   }
+  for (const g of googleAiPages) {
+    if (!g.page) continue;
+    const row = get(g.page);
+    row.googleAiClicks += g.clicks;
+    row.googleAiImpressions += g.impressions;
+  }
   const all = [...rows.values()];
+  const googleAi = all.reduce((t, x) => ({ clicks: t.clicks + x.googleAiClicks, impressions: t.impressions + x.googleAiImpressions }), {
+    clicks: 0,
+    impressions: 0,
+  });
   const totals = all.reduce(
     (t, x) => ({
       crawled: t.crawled + x.crawled,
@@ -138,6 +162,14 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
     notes.push(
       'No AI referral visits: set webAnalyticsSiteTag (Cloudflare Web Analytics) for this site. AI visits are page loads whose referrer is a known AI assistant.',
     );
+  if (googleAi.impressions === 0) {
+    if (!ctx.config.gsc.generativeAi)
+      notes.push("Google's generative AI clicks and impressions are not synced (GSC_GENERATIVE_AI is false).");
+    else if (range.end >= GSC_GENERATIVE_AI_SINCE)
+      notes.push(
+        `No impressions from Google's AI Overviews or AI Mode in this range (Search Console has them from ${GSC_GENERATIVE_AI_SINCE}; a new deployment backfills them over its first syncs).`,
+      );
+  }
   const crawledNotCited = all
     .filter((x) => x.crawled > 0 && x.cited === 0)
     .sort((a, b) => b.crawled - a.crawled)
@@ -150,6 +182,8 @@ export async function geoFunnel(ctx: AnalysisContext, p: GeoFunnelParams) {
     latestDates: latest,
     totals,
     funnel,
+    /** Clicks and impressions from Google's AI Overviews and AI Mode (part of the Search Console ones). */
+    googleAi,
     pages: all.sort((a, b) => b[sortBy] - a[sortBy] || b.clicks - a.clicks).slice(0, r.limit),
     insights: { crawledButNeverCited: totals.cited > 0 ? crawledNotCited : [] },
     notes,

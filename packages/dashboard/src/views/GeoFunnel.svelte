@@ -40,8 +40,13 @@
     aiVisits: Math.max(1, ...(d?.pages.map((p) => p.aiVisits) ?? [])),
     clicks: Math.max(1, ...(d?.pages.map((p) => p.clicks) ?? [])),
     impressions: Math.max(1, ...(d?.pages.map((p) => p.impressions) ?? [])),
+    googleAiImpressions: Math.max(1, ...(d?.pages.map((p) => p.googleAiImpressions) ?? [])),
   });
-  const allEmpty = $derived(Boolean(d && STEPS.every((s) => d.totals[s.key] === 0)));
+  // Google's AI Overviews and AI Mode: shown once Search Console reports any for the range.
+  const hasGoogleAi = $derived((d?.googleAi.impressions ?? 0) > 0);
+  // Empty only when no funnel step and no Google AI impressions have data, so a Search Console-only
+  // range with AI Overview impressions but no clicks still shows its pages.
+  const allEmpty = $derived(Boolean(d && !hasGoogleAi && STEPS.every((s) => d.totals[s.key] === 0)));
 
   const columns: Column<GeoPage>[] = $derived([
     { key: 'page', label: 'Page', grow: true, render: pageCell },
@@ -67,6 +72,21 @@
       hideOnMobile: true,
       width: '110px',
     },
+    ...(hasGoogleAi
+      ? [
+          {
+            key: 'googleAiImpressions',
+            label: 'AI Overviews',
+            title: "Impressions in Google's AI Overviews and AI Mode (part of Impressions)",
+            align: 'right',
+            sortable: true,
+            text: (r: GeoPage) => compact(r.googleAiImpressions),
+            bar: (r: GeoPage) => ({ value: r.googleAiImpressions, max: max.googleAiImpressions }),
+            hideOnMobile: true,
+            width: '120px',
+          } satisfies Column<GeoPage>,
+        ]
+      : []),
   ]);
 </script>
 
@@ -97,7 +117,8 @@
       {:else}
         <Funnel stages={funnel.stages} base={funnel.base} />
         <p class="legend-note">
-          Each step counts only pages that reached every earlier step. Hover a total to see it across all pages.{#if d.totals.cited === 0}
+          Each step counts only pages that reached every earlier step. Hover a total to see it across all pages.{#if hasGoogleAi}
+            Google's AI Overviews and AI Mode showed these pages {compact(d.googleAi.impressions)} times ({int(d.googleAi.clicks)} clicks), part of the search numbers.{/if}{#if d.totals.cited === 0}
             Add a Cited step by <a href={href('settings', 'import')}>importing Bing AI Performance</a>.{/if}
         </p>
       {/if}

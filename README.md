@@ -39,6 +39,8 @@ performance. The funnel narrows: each stage counts only the pages that reached e
 so Clicks are the search clicks of pages that AI crawled, cited and sent visitors to. A stage with
 no data yet (such as Cited before an import) is skipped. Each stage counts its own unit, so a later
 total can still be larger than an earlier one; the page counts always shrink.
+Next to the stages, each page also shows its clicks and impressions from Google's AI Overviews and
+AI Mode, from Search Console's generative AI data.
 
 ![The Searchkeep dashboard: overview](docs/assets/dashboard-overview.png)
 

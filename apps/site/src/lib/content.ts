@@ -289,7 +289,7 @@ export const TOOLS: Tool[] = [
     name: 'geo_funnel',
     summary: 'Crawled → Cited → Clicked, per page.',
     description:
-      'Joins, for each page, AI crawler requests (Cloudflare), citations in AI answers (imported from Bing AI Performance CSV exports), visits referred by AI assistants (Web Analytics) and search clicks and impressions (GSC plus Bing). Returns totals over all pages, the funnel (each step counted only over pages that reached every earlier step), the pages, and the most-crawled pages that were never cited (once citation data exists). Without `start` or `end`, the window ends on the last day that the crawler, Web Analytics and search steps all have (Search Console lags Cloudflare by 2–3 days), so the steps cover the same days; `latestDates` gives the last day of each step. Notes say which step has no data or ends early, and why.',
+      "Joins, for each page, AI crawler requests (Cloudflare), citations in AI answers (imported from Bing AI Performance CSV exports), visits referred by AI assistants (Web Analytics) and search clicks and impressions (GSC plus Bing). Returns totals over all pages, the funnel (each step counted only over pages that reached every earlier step), the pages, and the most-crawled pages that were never cited (once citation data exists). Without `start` or `end`, the window ends on the last day that the crawler, Web Analytics and search steps all have (Search Console lags Cloudflare by 2–3 days), so the steps cover the same days; `latestDates` gives the last day of each step. Next to the steps, each page has its clicks and impressions from Google's AI Overviews and AI Mode (`googleAiClicks`, `googleAiImpressions`, summed in `googleAi`; Search Console has them from May 18, 2026). Notes say which step has no data or ends early, and why.",
     readOnly: true,
     params: [
       site,
@@ -299,7 +299,7 @@ export const TOOLS: Tool[] = [
       { name: 'pageContains', type: 'string', description: 'Case-insensitive substring filter on the page path.' },
       {
         name: 'sortBy',
-        type: '"crawled" | "cited" | "aiVisits" | "clicks" | "impressions"',
+        type: '"crawled" | "cited" | "aiVisits" | "clicks" | "impressions" | "googleAiClicks" | "googleAiImpressions"',
         description: 'Sort key, descending. Defaults to `crawled`.',
       },
       limit(50),
