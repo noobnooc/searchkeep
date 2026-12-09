@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- Syncing writes about half as many billed D1 rows for Search Console data: a migration drops five
+  indexes that no query used (`search_facts_page`, `search_facts_query`, `ai_crawler_page`,
+  `search_crawler_page`, `search_segments_item`). Every query on these tables reads by the primary
+  key, which a test now checks with `EXPLAIN QUERY PLAN`. On D1 Free the history backfill of a large
+  site finishes about twice as fast. The Worker applies the migration on its first request.
+
 - The dashboard's Sync progress card no longer has a separate "Refresh progress" button, which
   looked like **Sync now** beside it. Progress still updates on its own: every minute while syncing,
   when the tab comes back into view, and after **Sync now**.
