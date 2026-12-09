@@ -101,6 +101,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- Two read-only MCP tools for data the dashboard already showed: `ai_referrals` (visits that AI
+  assistants such as ChatGPT and Perplexity sent, by assistant, page or date) and `technical` (Core
+  Web Vitals per page with p75 LCP, INP and CLS rated against Google's thresholds, and Bing crawl
+  issues by URL and type). The server now lists 27 read-only tools.
+
 - Google's own branded / non-branded split of web search (Search Console's `brandedClassification`,
   added to the Search Analytics API in November 2026, with data from February 21, 2026). The sync
   reads it per day (one call per 30 days of history) into a new table, unless `GSC_BRANDED` is

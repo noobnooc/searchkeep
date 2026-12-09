@@ -83,3 +83,66 @@ describe('mcp', () => {
     expect(json.result?.isError ?? Boolean(json.error)).toBe(true);
   });
 });
+
+describe('technical and ai_referrals', () => {
+  const vitalsStore = new Proxy({} as Store, {
+    get(_t, prop) {
+      if (prop === 'queryWebVitals')
+        return async () => [
+          { page: '/fast', path: '/fast', date: '2026-10-27', lcpP75: 1200, inpP75: 80, clsP75: 0.02, samples: 900 },
+          { page: '/slow', path: '/slow', date: '2026-10-27', lcpP75: 4800, inpP75: 250, clsP75: 0.05, samples: 300 },
+          { page: '/new', path: '/new', date: '2026-10-27', lcpP75: null, inpP75: null, clsP75: null, samples: 2 },
+        ];
+      if (prop === 'listCrawlIssues')
+        return async () => [
+          { url: 'https://acme.com/a', issue: 'HTTP 404', httpCode: 404, detectedAt: '2026-10-20' },
+          { url: 'https://acme.com/b', issue: 'HTTP 404', httpCode: 404, detectedAt: '2026-10-21' },
+          { url: 'https://acme.com/c', issue: 'Redirect chain', httpCode: 301, detectedAt: null },
+        ];
+      if (prop === 'queryReferrals') return async () => [{ refererHost: 'chatgpt.com', visits: 12, pageViews: 15 }];
+      if (prop === 'coverage') return async () => [];
+      return async () => {
+        throw new Error(`unexpected store call ${String(prop)}`);
+      };
+    },
+  });
+  const d = () => {
+    const base = deps({
+      SITES: JSON.stringify([{ id: 'acme', domain: 'acme.com', webAnalyticsSiteTag: 'tag', bingSiteUrl: 'https://acme.com/' }]),
+    });
+    return { ...base, ctx: { ...base.ctx, store: vitalsStore, now: () => new Date('2026-10-28T12:00:00Z') } };
+  };
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const { json } = await rpc({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, d());
+    expect(json.result.isError).toBeUndefined();
+    return JSON.parse(json.result.content[0].text);
+  };
+
+  it('rates Core Web Vitals against Google thresholds and groups crawl issues', async () => {
+    const out = await call('technical', {});
+    expect(out.vitals.range).toEqual({ start: '2026-09-30', end: '2026-10-27' });
+    expect(out.vitals).toMatchObject({ pagesMeasured: 3, pagesPassing: 1 });
+    expect(out.vitals.summary.lcp).toEqual({ good: 1, needs_improvement: 0, poor: 1 });
+    expect(out.vitals.summary.inp).toEqual({ good: 1, needs_improvement: 1, poor: 0 });
+    const slow = out.vitals.pages.find((p: any) => p.page === '/slow');
+    expect(slow).toMatchObject({ lcpP75Ms: 4800, ratings: { lcp: 'poor', inp: 'needs_improvement', cls: 'good' }, passes: false });
+    expect(out.vitals.pages.find((p: any) => p.page === '/new').passes).toBeNull();
+    expect(out.crawlIssues).toMatchObject({
+      source: 'bing',
+      total: 3,
+      byIssue: [
+        { issue: 'HTTP 404', urls: 2 },
+        { issue: 'Redirect chain', urls: 1 },
+      ],
+    });
+
+    const failing = await call('technical', { failingOnly: true, include: ['vitals'] });
+    expect(failing.vitals.pages.map((p: any) => p.page)).toEqual(['/slow']);
+    expect(failing.crawlIssues).toBeUndefined();
+  });
+
+  it('lists AI assistant referrals per assistant', async () => {
+    const out = await call('ai_referrals', { start: '2026-10-01', end: '2026-10-27' });
+    expect(out.rows).toEqual([{ refererHost: 'chatgpt.com', visits: 12, pageViews: 15, assistant: 'ChatGPT' }]);
+  });
+});

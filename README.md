@@ -229,6 +229,8 @@ AGENTS.md              Instructions for AI agents working on this repository
 | `geo_funnel`           | Per page: AI crawler requests, imported Bing AI citations, AI referral visits and clicks; as a funnel.  |
 | `ai_crawlers`          | AI crawler requests by crawler, operator, purpose, path, status or date.                                |
 | `search_crawlers`      | Search engine crawler requests (Googlebot, Bingbot, ...): Search Console's Crawl stats, kept.           |
+| `ai_referrals`         | Visits AI assistants (ChatGPT, Perplexity, ...) sent, by assistant, page or date.                       |
+| `technical`            | Core Web Vitals per page rated against Google's thresholds, and Bing crawl issues.                      |
 | `index_coverage`       | Indexed and not-indexed sitemap URLs by coverage state, rich result issues and recent changes.          |
 | `inspect_url`          | Live Google Search Console URL inspection.                                                              |
 | `list_sitemaps`        | Lists the sitemaps Search Console knows and their status.                                               |
