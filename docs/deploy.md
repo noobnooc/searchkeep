@@ -104,6 +104,7 @@ are never shown, which is expected.
 | `GSC_SEARCH_TYPES`        | optional | 14          | Search Console search types synced besides web search. Default `image,video,news,discover,googleNews`; add `webMultimodal` for Google Lens and Circle to Search; `none` for none |
 | `GSC_SEARCH_APPEARANCE`   | optional | 14          | `false` to stop syncing search appearance (rich results, videos, ...). Default `true`                                                                                            |
 | `GSC_BRANDED`             | optional | 14          | `false` to stop syncing Google's branded / non-branded split of web search. Default `true`                                                                                       |
+| `GSC_GENERATIVE_AI`       | optional | 14          | `false` to stop syncing clicks and impressions from Google's generative AI features (AI Overviews, AI Mode, Discover). Default `true`                                            |
 | `GSC_SEGMENT_SITES`       | optional | 14          | Site ids (comma-separated) or `all` whose queries and pages are also synced per country and device. Default none                                                                 |
 | `GSC_INSPECTIONS_PER_DAY` | optional | 14          | URL inspections per site and day for index coverage, 0–2000. Default `200`; `0` turns index coverage off                                                                         |
 | `APPS`                    | no       | 14a         | JSON array describing your apps; optional, apps can be added in the dashboard instead                                                                                            |
@@ -741,7 +742,10 @@ The output lists your sites, including each `bingSiteUrl` from `SITES`.
 - **More Search Console data**: `GSC_SEARCH_TYPES` (default all five: `image`, `video`, `news` for
   the News tab, `discover`, `googleNews`; `webMultimodal` for Google Lens, Circle to Search and image
   uploads is opt-in), `GSC_SEARCH_APPEARANCE` and `GSC_BRANDED` (Google's branded / non-branded
-  split, from February 21, 2026; both default `true`) need nothing else; a search type without traffic costs one call per 30 days. `GSC_SEGMENT_SITES` (default off)
+  split, from February 21, 2026; both default `true`) need nothing else, and so does
+  `GSC_GENERATIVE_AI` (default `true`: clicks and impressions from Google's AI Overviews, AI Mode and
+  Discover AI features per day and page, from May 18, 2026, for web search and the synced
+  `discover` and `webMultimodal` types; `query_performance` reads them with `scope: "generativeAi"`); a search type without traffic costs one call per 30 days. `GSC_SEGMENT_SITES` (default off)
   also syncs each site's top 1,000 queries and pages per day by country and device, for the last 3
   months, so `query_performance` can answer "top queries in the US" or "top pages on mobile". It
   writes the most rows of these options: set it only for the sites you need it for.

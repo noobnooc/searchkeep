@@ -162,6 +162,11 @@
     queries too.
   </li>
   <li>
+    Clicks and impressions from Google’s generative AI features (AI Overviews and AI Mode in web search, AI features in
+    Discover) per day and page, from May 18, 2026, for web search and the synced Discover and multimodal types, unless
+    <code>GSC_GENERATIVE_AI</code> is <code>false</code>. Search Console gives no queries or positions for them.
+  </li>
+  <li>
     Opt-in (<code>GSC_SEGMENT_SITES</code>): the top 1,000 queries and pages per day by country and device, for the last
     3 months, so queries and pages can be combined with country and device.
   </li>

@@ -26,6 +26,18 @@ export const GSC_SEARCH_TYPES: readonly GscSearchType[] = ['web', 'image', 'vide
 /** Search types that report pages only: no query dimension and no average position. */
 export const PAGE_ONLY_SEARCH_TYPES: readonly GscSearchType[] = ['discover', 'googleNews', 'webMultimodal'];
 
+/**
+ * Search Console's generative AI scope: clicks and impressions from Google's generative AI features
+ * (AI Overviews and AI Mode in web search, AI features in Discover), added to the Search Analytics API
+ * in December 2026. It has no queries and no positions, covers web, multimodal and Discover, and starts
+ * on May 18, 2026. Synced as separate datasets next to the search type it belongs to (GSC_GENERATIVE_AI).
+ */
+export type GscScope = 'generativeAi';
+export const GSC_SCOPES: readonly GscScope[] = ['generativeAi'];
+export const GSC_GENERATIVE_AI_SINCE: IsoDate = '2026-05-18';
+/** Search types that have generative AI data. */
+export const GENERATIVE_AI_SEARCH_TYPES: readonly GscSearchType[] = ['web', 'webMultimodal', 'discover'];
+
 export interface SiteConfig {
   /** Short stable identifier, e.g. `acme`. Lowercase letters, digits, dashes. */
   id: string;
@@ -302,6 +314,8 @@ export interface PerformanceQuery {
   source: SearchSource;
   /** GSC only. Default `web`. */
   searchType?: GscSearchType;
+  /** GSC only: the generative AI rows of the search type (page and time dimensions only). */
+  scope?: GscScope;
   range: DateRange;
   dimensions: PerformanceDimension[];
   filters?: PerformanceFilters;

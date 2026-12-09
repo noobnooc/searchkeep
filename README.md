@@ -254,7 +254,8 @@ All tools are read-only except `submit_sitemap` and `reply_review`. Common param
 (`YYYY-MM-DD`), `days` (default 28), `source` (`gsc` or `bing`, default `gsc`), `searchType` (`web`,
 `image`, `video`, `news`, `discover`, `googleNews` or `webMultimodal`, default `web`), `brand` (`all`, `brand` or
 `non_brand`) and `limit` (at most 500). `query_performance` also groups by search `appearance` and by
-Google's `branded` classification, and
+Google's `branded` classification, reads Google's generative AI clicks and impressions per page
+(AI Overviews, AI Mode, Discover; `scope: "generativeAi"`), and
 by country or device together with query or page for sites in `GSC_SEGMENT_SITES`. Results are aggregated on the server and capped,
 so they stay small in your context window. The app tools take `app` instead of `site`, and an
 optional `store` (`apple` or `play`). The full parameter reference is at

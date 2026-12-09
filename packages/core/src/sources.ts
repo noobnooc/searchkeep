@@ -4,7 +4,7 @@
  * normalization lives in core.
  */
 import type { DelimitedRow } from './delimited.js';
-import type { AppListingValue, DateRange, GscSearchType, IsoDate, RichResultIssue, SitemapRecord } from './types.js';
+import type { AppListingValue, DateRange, GscScope, GscSearchType, IsoDate, RichResultIssue, SitemapRecord } from './types.js';
 
 /**
  * Rows of a query over several days. `complete` is false when the result hit
@@ -37,6 +37,8 @@ export interface GscSearchAnalyticsRequest {
   dataState?: 'final' | 'all';
   /** Default `web`. */
   type?: GscSearchType;
+  /** `generativeAi`: only clicks and impressions from Google's generative AI features (no query, no position). */
+  scope?: GscScope;
   /** Only rows with this search appearance. */
   searchAppearance?: string;
 }

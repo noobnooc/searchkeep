@@ -186,7 +186,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       title: 'Query search performance',
       description:
-        "Clicks, impressions, CTR and average position from GSC or Bing, grouped by any of date/week/month/query/page/country/device/appearance/branded, with filters. GSC also covers image, video, News, Discover and Google News (searchType). country/device combine with query or page (not both) only for sites in GSC_SEGMENT_SITES. appearance (rich results, videos, ...) and branded (Google's own branded / non-branded split of all web search traffic, anonymized queries included, from 2026-02-21) combine only with date/week/month.",
+        "Clicks, impressions, CTR and average position from GSC or Bing, grouped by any of date/week/month/query/page/country/device/appearance/branded, with filters. GSC also covers image, video, News, Discover and Google News (searchType). country/device combine with query or page (not both) only for sites in GSC_SEGMENT_SITES. appearance (rich results, videos, ...) and branded (Google's own branded / non-branded split of all web search traffic, anonymized queries included, from 2026-02-21) combine only with date/week/month. scope generativeAi returns only clicks and impressions from Google's AI Overviews, AI Mode and Discover AI features (from 2026-05-18; web, webMultimodal and discover; page and time dimensions only, no positions).",
       inputSchema: {
         ...common,
         source,
@@ -213,6 +213,12 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           .optional()
           .describe(
             "Only Google's branded or non-branded totals (Search Console's brandedClassification). GSC web search only; independent of the brand regex filter.",
+          ),
+        scope: z
+          .enum(['generativeAi'])
+          .optional()
+          .describe(
+            "generativeAi: only clicks and impressions from Google's generative AI features (AI Overviews, AI Mode, Discover AI features), from 2026-05-18. GSC web, webMultimodal and discover; combine only with page, date, week or month. No positions.",
           ),
         orderBy: z.enum(['clicks', 'impressions', 'ctr', 'position', 'date']).optional(),
         order: z.enum(['asc', 'desc']).optional(),

@@ -143,6 +143,12 @@ export const TOOLS: Tool[] = [
         description:
           "Only Google's branded or non-branded totals (Search Console's `brandedClassification`, for eligible properties). GSC web search only; independent of `brand`.",
       },
+      {
+        name: 'scope',
+        type: '"generativeAi"',
+        description:
+          "Only clicks and impressions from Google's generative AI features (AI Overviews, AI Mode, Discover AI features), from May 18, 2026. GSC `web`, `webMultimodal` and `discover`; combine only with `page`, `date`, `week` or `month`. No positions.",
+      },
       brand,
       {
         name: 'orderBy',
@@ -778,6 +784,13 @@ export const SECRETS: Secret[] = [
     required: 'optional',
     description:
       "Set to `false` to stop syncing Google's branded / non-branded split of web search (Search Console's `brandedClassification`, from February 21, 2026). Defaults to `true`; one call per 30 days of history.",
+    example: 'false',
+  },
+  {
+    name: 'GSC_GENERATIVE_AI',
+    required: 'optional',
+    description:
+      "Set to `false` to stop syncing clicks and impressions from Google's generative AI features (AI Overviews, AI Mode, Discover AI features; Search Console's `generativeAi` scope, from May 18, 2026). Defaults to `true`; per day and page, for web search and the synced `discover` and `webMultimodal` types.",
     example: 'false',
   },
   {
