@@ -26,6 +26,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The dashboard's Sync progress card no longer has a separate "Refresh progress" button, which
+  looked like **Sync now** beside it. Progress still updates on its own: every minute while syncing,
+  when the tab comes back into view, and after **Sync now**.
+
 - `pnpm test` checks the website's facts against the code: the tool list in
   `apps/site/src/lib/content.ts` must name exactly the MCP server's tools with the same read-only
   flags, and its secrets table must cover every secret in the configuration reference of

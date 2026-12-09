@@ -51,7 +51,6 @@
 <Card title="Sync progress" subtitle={p ? SUBTITLE[p.phase] : 'How far the sync has come'} id="settings-progress">
   {#snippet actions()}
     {#if p}<Pill tone={PHASE[p.phase].tone} icon={p.phase === 'done' ? 'auto' : null}>{PHASE[p.phase].label}</Pill>{/if}
-    <button class="btn ghost sm icon" onclick={() => syncWatch.refresh()} aria-label="Refresh progress" title="Refresh progress"><Icon name="refresh" size={14} /></button>
     {#if extra}{@render extra()}{/if}
   {/snippet}
   {#if !p}
