@@ -2,6 +2,8 @@ import {
   ALL_KEY,
   APP_STORE_METRICS,
   APP_STORES,
+  GENERATIVE_AI_SEARCH_TYPES,
+  GSC_SCOPES,
   GSC_SEARCH_TYPES,
   type AiCitationInput,
   type AppChartRankInput,
@@ -40,6 +42,7 @@ import {
   type CrawlerRow,
   type DataCoverage,
   type DateRange,
+  type GscScope,
   type GscSearchType,
   type IndexCoverageQuery,
   type IndexCoverageResult,
@@ -177,8 +180,18 @@ function round6(n: number): number {
   return Math.round(n * 1e6) / 1e6;
 }
 
-/** `source` as stored: web search is `gsc`, the other Search Console search types `gsc:<type>`. */
-function storedSource(source: SearchSource, searchType: GscSearchType | undefined): string {
+/**
+ * `source` as stored: web search is `gsc`, the other Search Console search types `gsc:<type>`, and
+ * their generative AI rows `gsc-ai` (web search) and `gsc-ai:<type>`.
+ */
+function storedSource(source: SearchSource, searchType: GscSearchType | undefined, scope?: GscScope): string {
+  if (scope !== undefined) {
+    allow([scope], GSC_SCOPES, 'scope');
+    if (source !== 'gsc') throw new Error('scope exists only for Search Console');
+    const type = searchType ?? 'web';
+    allow([type], GENERATIVE_AI_SEARCH_TYPES, 'search type with generative AI data');
+    return type === 'web' ? 'gsc-ai' : `gsc-ai:${type}`;
+  }
   if (searchType === undefined || searchType === 'web') return source;
   allow([searchType], GSC_SEARCH_TYPES, 'search type');
   if (source !== 'gsc') throw new Error('Search types other than web exist only for Search Console');
@@ -405,9 +418,15 @@ export class D1Store implements Store {
 
   // ---------------------------------------------------------------- writes
 
-  async writeSearchFacts(siteId: string, source: SearchSource, rows: SearchFactInput[], searchType?: GscSearchType): Promise<number> {
+  async writeSearchFacts(
+    siteId: string,
+    source: SearchSource,
+    rows: SearchFactInput[],
+    searchType?: GscSearchType,
+    scope?: GscScope,
+  ): Promise<number> {
     if (rows.length === 0) return 0;
-    const stored = storedSource(source, searchType);
+    const stored = storedSource(source, searchType, scope);
     // Aggregate duplicates (e.g. URLs that normalize to the same page).
     const agg = new Map<string, { k: string; d: string; p: string; q: string; c: number; i: number; ps: number | null }>();
     for (const r of rows) {
@@ -1057,8 +1076,10 @@ export class D1Store implements Store {
     if (branded && (appearance || breakdown || hasQuery || hasPage))
       throw new Error('branded cannot be combined with query, page, country, device or appearance');
     if (breakdown && hasQuery && hasPage) throw new Error('country/device can be combined with query or page, not both');
+    if (q.scope !== undefined && (appearance || branded || breakdown || hasQuery))
+      throw new Error('scope combines only with page and time dimensions');
 
-    const binds: Bind[] = [q.siteId, storedSource(q.source, q.searchType), q.range.start, q.range.end];
+    const binds: Bind[] = [q.siteId, storedSource(q.source, q.searchType, q.scope), q.range.start, q.range.end];
     const where: string[] = ['f.site_id = ?1', 'f.source = ?2', 'f.date >= ?3', 'f.date <= ?4'];
     const joins: string[] = [];
     let table: string;

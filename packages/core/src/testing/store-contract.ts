@@ -10,6 +10,7 @@ import type { SitemapContents, SourceClients } from '../sources.js';
 import type { Store } from '../store.js';
 import {
   GSC_BRANDED_SINCE,
+  GSC_GENERATIVE_AI_SINCE,
   type GscSearchType,
   type PerformanceDimension,
   type SearchFactInput,
@@ -66,6 +67,7 @@ function config(extra: Record<string, string> = {}, sites: object[] = [SITE]): S
     GSC_SEARCH_TYPES: 'none',
     GSC_SEARCH_APPEARANCE: 'false',
     GSC_BRANDED: 'false',
+    GSC_GENERATIVE_AI: 'false',
     ...extra,
   });
 }
@@ -826,6 +828,16 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
             const pageOnly = type === 'discover' || type === 'webMultimodal';
             if (type !== 'web' && type !== 'image' && !pageOnly) return [];
             const dims = req.dimensions;
+            // Generative AI data: totals and pages, without positions; part of the search type's traffic.
+            if (req.scope === 'generativeAi') {
+              const ai = days.map((d) =>
+                dims.length === 1
+                  ? { keys: [d], clicks: 2, impressions: 40, ctr: 0.05, position: 0 }
+                  : { keys: [d, 'https://acme.com/widgets?utm=ai'], clicks: 1, impressions: 20, ctr: 0.05, position: 0 },
+              );
+              const start = req.startRow ?? 0;
+              return ai.slice(start, start + req.rowLimit);
+            }
             const row = (keys: string[], clicks: number, impressions: number, position: number) => ({
               keys,
               clicks,
@@ -1603,6 +1615,57 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
           order: 'asc',
         });
         expect(rows[0]).toMatchObject({ month: '2026-02', clicks: 24 });
+      });
+
+      it("syncs Google's generative AI data apart from all traffic, from the day Search Console has it", async () => {
+        const cfg = config(
+          { SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '12', GSC_GENERATIVE_AI: 'true', GSC_SEARCH_TYPES: 'discover,image' },
+          [{ id: 'acme', domain: 'acme.com', gscProperty: 'sc-domain:acme.com' }],
+        );
+        const c = clients();
+        const ai: string[] = [];
+        const searchAnalytics = c.gsc!.searchAnalytics.bind(c.gsc);
+        c.gsc!.searchAnalytics = async (req) => {
+          if (req.scope) {
+            expect(req.dimensions).not.toContain('query');
+            ai.push(`${req.type}:${req.dimensions.join('+')}:${req.startDate}..${req.endDate}`);
+          }
+          return searchAnalytics(req);
+        };
+        expect((await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW, timeBudgetMs: 60_000 })).status).toBe('ok');
+        // Web search and Discover (synced, and covered by the scope); never image search.
+        expect(new Set(ai.map((x) => x.split(':')[0]))).toEqual(new Set(['web', 'discover']));
+        expect(ai.every((x) => x.split(':')[2]! >= GSC_GENERATIVE_AI_SINCE)).toBe(true);
+        expect(ai.some((x) => x.includes(`:${GSC_GENERATIVE_AI_SINCE}..`))).toBe(true);
+        // Older ranges are passed over without a call, and both backfills complete.
+        expect(await store.getMeta('gsc:ai:backfill:acme')).toBe('2025-10-20');
+        expect(await store.getMeta('gsc:ai_discover:backfill:acme')).toBe('2025-10-20');
+        const ctx = { store, config: cfg };
+        const range = { start: '2026-10-01', end: '2026-10-19' };
+        // Stored apart: web search totals are unchanged.
+        expect((await queryPerformance(ctx, { site: 'acme', ...range })).rows[0]).toMatchObject({ clicks: 190 });
+        const totals = await queryPerformance(ctx, { site: 'acme', ...range, scope: 'generativeAi' });
+        expect(totals).toMatchObject({ scope: 'generativeAi', rows: [{ clicks: 38, impressions: 760, position: null }] });
+        expect(totals.notes.join(' ')).toMatch(/no queries and no positions/);
+        const pages = await queryPerformance(ctx, { site: 'acme', ...range, scope: 'generativeai', dimensions: ['page'] });
+        expect(pages.rows).toEqual([{ page: '/widgets', clicks: 19, impressions: 380, ctr: 0.05, position: null }]);
+        const discover = await queryPerformance(ctx, { site: 'acme', ...range, searchType: 'discover', scope: 'generativeAi' });
+        expect(discover.rows[0]).toMatchObject({ clicks: 38 });
+        // Earlier than Search Console has it: a note.
+        const early = await queryPerformance(ctx, { site: 'acme', start: '2026-05-01', end: '2026-05-31', scope: 'generativeAi' });
+        expect(early.notes.join(' ')).toMatch(/no generative AI data before 2026-05-18/);
+        for (const bad of [
+          { dimensions: ['query'] as PerformanceDimension[] },
+          { dimensions: ['country'] as PerformanceDimension[] },
+          { brand: 'brand' as const },
+          { searchType: 'image' as const },
+          { source: 'bing' as const },
+          { scope: 'aiMode' },
+        ]) {
+          await expect(queryPerformance(ctx, { site: 'acme', ...range, scope: 'generativeAi', ...bad })).rejects.toThrow(
+            /scope|generative AI/,
+          );
+        }
       });
 
       it('recovers the days another dataset missed while web search kept syncing', async () => {

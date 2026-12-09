@@ -40,12 +40,15 @@ describe('gsc', () => {
     clearGscTokenCache();
     const { pem } = await pemKey();
     const calls: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
     const fetchMock = (async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url.includes('oauth2')) return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }));
       expect((init?.headers as Record<string, string>).authorization).toBe('Bearer tok');
       if (url.includes('searchAnalytics')) {
-        expect(JSON.parse(String(init?.body))).toMatchObject({ dimensions: ['date'], rowLimit: 10, type: 'web', dataState: 'final' });
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        bodies.push(body);
+        expect(body).toMatchObject({ dimensions: ['date'], rowLimit: 10, type: 'web', dataState: 'final' });
         return new Response(JSON.stringify({ rows: [{ keys: ['2026-10-01'], clicks: 1, impressions: 2, ctr: 0.5, position: 3 }] }));
       }
       return new Response(JSON.stringify({ siteEntry: [{ siteUrl: 'sc-domain:acme.com', permissionLevel: 'siteRestrictedUser' }] }));
@@ -62,6 +65,17 @@ describe('gsc', () => {
     expect(await gsc.listProperties()).toHaveLength(1);
     expect(calls.filter((c) => c.includes('oauth2'))).toHaveLength(1);
     expect(calls[1]).toContain('/sites/sc-domain%3Aacme.com/searchAnalytics/query');
+    // `scope` is sent only when set.
+    expect(bodies[0]).not.toHaveProperty('scope');
+    await gsc.searchAnalytics({
+      property: 'sc-domain:acme.com',
+      startDate: '2026-10-01',
+      endDate: '2026-10-01',
+      dimensions: ['date'],
+      rowLimit: 10,
+      scope: 'generativeAi',
+    });
+    expect(bodies[1]).toMatchObject({ scope: 'generativeAi' });
   });
 
   it('shares one token exchange between calls made at the same time', async () => {

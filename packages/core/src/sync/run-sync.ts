@@ -9,7 +9,9 @@ import type { GscClient, GscRow, GscSearchAnalyticsRequest, GscUrlInspection, Si
 import type { Store } from '../store.js';
 import {
   GOOGLE_BRANDED_VALUES,
+  GENERATIVE_AI_SEARCH_TYPES,
   GSC_BRANDED_SINCE,
+  GSC_GENERATIVE_AI_SINCE,
   PAGE_ONLY_SEARCH_TYPES,
   type AppearanceInput,
   type BrandedInput,
@@ -876,6 +878,57 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
             return store.writeSearchBranded(site.id, rows);
           },
         });
+      }
+
+      // Google's generative AI features (scope generativeAi): totals per day and date × page, for web
+      // search and the synced multimodal and Discover types. No queries and no positions; Search Console
+      // has the data from May 18, 2026, and returns no rows for a site without AI impressions.
+      if (config.gsc.generativeAi) {
+        const types = GENERATIVE_AI_SEARCH_TYPES.filter((t) => t === 'web' || config.gsc.searchTypes.includes(t));
+        for (const type of types) {
+          const name: GscExtraDataset = type === 'web' ? 'ai' : (`ai_${type}` as GscExtraDataset);
+          const reserved = 2;
+          await dataset({
+            task: type === 'web' ? 'gsc.ai' : `gsc.ai_${type}`,
+            historyTask: type === 'web' ? 'gsc.ai_backfill' : `gsc.ai_${type}_backfill`,
+            keys: extraKeys(name),
+            months: config.sync.backfillMonths,
+            calls: reserved,
+            tier: extras,
+            pull: async (range) => {
+              if (range.end < GSC_GENERATIVE_AI_SINCE) {
+                budget.refund('gsc', reserved);
+                return 0;
+              }
+              const from = { start: maxDate(range.start, GSC_GENERATIVE_AI_SINCE), end: range.end };
+              const req = { type, scope: 'generativeAi' } as const;
+              const totals = await query(from, { dimensions: ['date'], ...req }, 25_000);
+              if (totals.length === 0) {
+                budget.refund('gsc', reserved - 1);
+                return 0;
+              }
+              const days = new Set(totals.map((r) => r.keys[0]!)).size;
+              const detail = await pages(from, { dimensions: ['date', 'page'], ...req }, pageRows, rangeCap(days));
+              if (spanDays(from) > 1 && !detail.complete) return null;
+              const facts: SearchFactInput[] = topPerDay(detail.rows, rowsPerDay).map((r) => ({
+                date: r.keys[0]!,
+                kind: 'page',
+                page: normalizePage(r.keys[1]!, site.domain),
+                clicks: r.clicks,
+                impressions: r.impressions,
+              }));
+              let written = await store.writeSearchFacts(
+                site.id,
+                'gsc',
+                totals.map((r) => ({ date: r.keys[0]!, kind: 'total', clicks: r.clicks, impressions: r.impressions })),
+                type,
+                'generativeAi',
+              );
+              written += await store.writeSearchFacts(site.id, 'gsc', facts, type, 'generativeAi');
+              return written;
+            },
+          });
+        }
       }
 
       // Opt-in: query and page rows per country and device, for a shorter history (row volume).

@@ -143,6 +143,7 @@ export function createGscClient(opts: GscClientOptions): GscClient {
         startRow: req.startRow ?? 0,
         dataState: req.dataState ?? 'final',
         type: req.type ?? 'web',
+        ...(req.scope ? { scope: req.scope } : {}),
         ...(req.searchAppearance
           ? {
               dimensionFilterGroups: [

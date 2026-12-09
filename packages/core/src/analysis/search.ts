@@ -2,7 +2,10 @@ import { SearchkeepError, segmentsEnabled } from '../config.js';
 import { addDays, previousPeriod, rangeLength, weekStart } from '../dates.js';
 import {
   GOOGLE_BRANDED_VALUES,
+  GENERATIVE_AI_SEARCH_TYPES,
   GSC_BRANDED_SINCE,
+  GSC_GENERATIVE_AI_SINCE,
+  GSC_SCOPES,
   PAGE_ONLY_SEARCH_TYPES,
   type DateRange,
   type GoogleBranded,
@@ -67,6 +70,8 @@ export interface QueryPerformanceParams extends CommonParams {
   appearance?: string;
   /** Only Google's branded or non-branded totals (BRANDED or NON_BRANDED); with no or only time dimensions. */
   branded?: string;
+  /** `generativeAi`: only clicks and impressions from Google's generative AI features; with page and time dimensions. */
+  scope?: string;
   orderBy?: 'clicks' | 'impressions' | 'ctr' | 'position' | 'date';
   order?: 'asc' | 'desc';
 }
@@ -74,6 +79,8 @@ export interface QueryPerformanceParams extends CommonParams {
 const DIMENSIONS: PerformanceDimension[] = ['date', 'week', 'month', 'query', 'page', 'country', 'device', 'appearance', 'branded'];
 
 const BRANDED_NOTE = `Branded / non-branded is Google's own classification (Search Console's brandedClassification, from ${GSC_BRANDED_SINCE}). It covers all web search traffic, anonymized queries included, and is independent of the brand regex. Search Console provides it only for eligible properties.`;
+
+const GENERATIVE_AI_NOTE = `Generative AI scope: only clicks and impressions from Google's generative AI features (AI Overviews and AI Mode in web search, AI features in Discover), as Search Console reports them from ${GSC_GENERATIVE_AI_SINCE}. Search Console gives no queries and no positions for them, so position is empty. They are part of the search type's totals, not added to them.`;
 
 const SEGMENT_NOTE =
   'Country/device rows of queries and pages are the opt-in segments (GSC_SEGMENT_SITES): the top 1,000 rows per day each, for the last 3 months.';
@@ -129,6 +136,17 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
       );
     if (r.searchType !== 'web') throw bad('Search appearance is synced for web search only.');
   }
+  const scope = p.scope === undefined ? undefined : (GSC_SCOPES.find((x) => x.toLowerCase() === p.scope!.toLowerCase()) ?? null);
+  if (scope === null) throw bad(`scope must be ${GSC_SCOPES.join(' or ')}.`);
+  if (scope) {
+    if (r.source === 'bing') throw bad("scope is a Search Console option; Bing's AI citations are in geo_funnel.");
+    if (!GENERATIVE_AI_SEARCH_TYPES.includes(r.searchType))
+      throw bad(`Search Console has generative AI data for ${GENERATIVE_AI_SEARCH_TYPES.join(', ')} only.`);
+    if (hasQuery || hasBreakdown || hasAppearance || hasBranded)
+      throw bad(
+        'Generative AI data is synced as site totals and pages: combine scope only with page, date, week or month, not with query, country, device, appearance, branded or brand.',
+      );
+  }
   if (hasBreakdown && r.source === 'bing') throw bad('Bing does not provide country/device breakdowns.');
   if (hasBreakdown && r.searchType !== 'web') throw bad('Country and device are synced for web search only.');
   if (hasBreakdown && (hasQuery || hasPage)) {
@@ -156,6 +174,7 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
     siteId: r.site.id,
     source: r.source,
     searchType: r.searchType,
+    ...(scope ? { scope } : {}),
     range: r.range,
     dimensions,
     filters,
@@ -179,10 +198,16 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
     notes.push("Google's branded classification is not synced (GSC_BRANDED is false).");
   if (hasBranded && r.range.start < GSC_BRANDED_SINCE)
     notes.push(`Search Console has no branded classification before ${GSC_BRANDED_SINCE}.`);
+  if (scope) {
+    notes.push(GENERATIVE_AI_NOTE);
+    if (rows.length === 0 && !ctx.config.gsc.generativeAi) notes.push('Generative AI data is not synced (GSC_GENERATIVE_AI is false).');
+    if (r.range.start < GSC_GENERATIVE_AI_SINCE) notes.push(`Search Console has no generative AI data before ${GSC_GENERATIVE_AI_SINCE}.`);
+  }
   return {
     site: r.site.id,
     source: r.source,
     ...(r.searchType !== 'web' ? { searchType: r.searchType } : {}),
+    ...(scope ? { scope } : {}),
     range: r.range,
     dimensions,
     brand: r.brand,

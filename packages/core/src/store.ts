@@ -62,6 +62,7 @@ import type {
   CrawlerRow,
   DataCoverage,
   DateRange,
+  GscScope,
   GscSearchType,
   IndexCoverageQuery,
   IndexCoverageResult,
@@ -131,8 +132,17 @@ export interface Store {
   deleteSiteConfig(id: string): Promise<boolean>;
 
   // ---- writes -------------------------------------------------------------
-  /** `searchType` (GSC only, default `web`) keeps the other search types apart from web search. */
-  writeSearchFacts(siteId: string, source: SearchSource, rows: SearchFactInput[], searchType?: GscSearchType): Promise<number>;
+  /**
+   * `searchType` (GSC only, default `web`) keeps the other search types apart from web search, and
+   * `scope` (GSC only) keeps the generative AI rows of a search type apart from all of its rows.
+   */
+  writeSearchFacts(
+    siteId: string,
+    source: SearchSource,
+    rows: SearchFactInput[],
+    searchType?: GscSearchType,
+    scope?: GscScope,
+  ): Promise<number>;
   writeBreakdowns(siteId: string, source: SearchSource, rows: BreakdownInput[]): Promise<number>;
   /** GSC search appearance per day. */
   writeSearchAppearances(siteId: string, searchType: GscSearchType, rows: AppearanceInput[]): Promise<number>;

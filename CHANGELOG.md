@@ -101,6 +101,15 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- Google's generative AI performance data from the Search Console API: clicks and impressions from
+  AI Overviews and AI Mode in web search and from Discover's AI features, per day and page, from
+  May 18, 2026 (Search Console's new `generativeAi` scope). It syncs for web search and, when they
+  are synced, the `discover` and `webMultimodal` types, and backfills on its own cursor.
+  `query_performance` reads it with `scope: "generativeAi"` (page, date, week and month; Search
+  Console gives no queries or positions for it). On by default; set `GSC_GENERATIVE_AI` to `false`
+  to turn it off. No new secret or permission: the existing read-only Search Console access covers
+  it (#110).
+
 - Two read-only MCP tools for data the dashboard already showed: `ai_referrals` (visits that AI
   assistants such as ChatGPT and Perplexity sent, by assistant, page or date) and `technical` (Core
   Web Vitals per page with p75 LCP, INP and CLS rated against Google's thresholds, and Bing crawl
