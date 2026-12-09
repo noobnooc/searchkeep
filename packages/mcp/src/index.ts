@@ -339,7 +339,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       title: 'GEO funnel per page',
       description:
-        'Per page: requests from AI crawlers (Cloudflare) → citations in AI answers (Bing AI Performance import) → visits referred by AI assistants (Web Analytics) → search clicks (GSC + Bing). `totals` sums each step over all pages; `funnel` counts each step only over pages that reached every earlier step. Without dates the window ends on the last day every synced step has (Search Console lags Cloudflare by 2-3 days); `latestDates` gives the last day of each step. Use it to find pages AI reads but never cites or sends traffic to.',
+        'Per page: requests from AI crawlers (Cloudflare) → citations in AI answers (Bing AI Performance import) → visits referred by AI assistants (Web Analytics) → search clicks (GSC + Bing). `totals` sums each step over all pages; `funnel` counts each step only over pages that reached every earlier step. Without dates the window ends on the last day every synced step has (Search Console lags Cloudflare by 2-3 days); `latestDates` gives the last day of each step. Each page also has googleAiClicks and googleAiImpressions (Google AI Overviews and AI Mode, part of its GSC clicks and impressions, from 2026-05-18), summed in `googleAi`. Use it to find pages AI reads but never cites or sends traffic to.',
       inputSchema: {
         site: common.site,
         start: common.start,

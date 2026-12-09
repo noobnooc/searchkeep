@@ -3,8 +3,8 @@ import { apiUrl, type Params } from './api';
 import type { GeoFunnelResponse, GeoPage } from './types';
 
 export type GeoStep = 'crawled' | 'cited' | 'aiVisits' | 'clicks';
-/** What the per-page rows can be sorted by: any step, or search impressions. */
-export type GeoSortKey = GeoStep | 'impressions';
+/** What the per-page rows can be sorted by: any step, search impressions, or Google's AI Overviews and AI Mode. */
+export type GeoSortKey = GeoStep | 'impressions' | 'googleAiClicks' | 'googleAiImpressions';
 
 export const GEO_STEPS: Array<{ key: GeoStep; label: string; unit: string; color: string }> = [
   { key: 'crawled', label: 'Crawled', unit: 'AI crawler requests', color: 'var(--stage-1)' },

@@ -126,6 +126,9 @@ export interface GeoPage {
   aiVisits: number;
   clicks: number;
   impressions: number;
+  /** Clicks and impressions from Google's AI Overviews and AI Mode (part of clicks and impressions). */
+  googleAiClicks: number;
+  googleAiImpressions: number;
 }
 
 export interface GeoTotals {
@@ -149,6 +152,8 @@ export interface GeoFunnelResponse {
   /** Each step summed over all pages. */
   totals: GeoTotals;
   funnel: GeoFunnelStep[];
+  /** Google's AI Overviews and AI Mode summed over all pages. */
+  googleAi: { clicks: number; impressions: number };
   pages: GeoPage[];
   insights: { crawledButNeverCited: string[] };
   notes: string[];

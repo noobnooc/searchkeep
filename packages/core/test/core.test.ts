@@ -352,8 +352,8 @@ describe('geoFunnel', () => {
     ],
     queryAiCitations: async () => [],
     queryReferrals: async () => [],
-    queryPerformance: async (q: { source: string }) =>
-      q.source === 'gsc'
+    queryPerformance: async (q: { source: string; scope?: string }) =>
+      q.source === 'gsc' && !q.scope
         ? [
             { page: '/a', clicks: 1, impressions: 50 },
             { page: '/b', clicks: 2, impressions: 900 },
@@ -385,8 +385,8 @@ describe('geoFunnel', () => {
         { path: '/c', visits: 3 },
         { path: '/d', visits: 50 }, // never crawled: not in the funnel past Crawled
       ],
-      queryPerformance: async (q: { source: string }) =>
-        q.source === 'gsc'
+      queryPerformance: async (q: { source: string; scope?: string }) =>
+        q.source === 'gsc' && !q.scope
           ? [
               { page: '/a', clicks: 1, impressions: 50 },
               { page: '/b', clicks: 2, impressions: 900 }, // crawled, but no AI visits
@@ -402,6 +402,41 @@ describe('geoFunnel', () => {
       { step: 'aiVisits', total: 7, pages: 2 },
       { step: 'clicks', total: 6, pages: 2 },
     ]);
+  });
+
+  it("adds Google's generative AI clicks and impressions per page, outside the funnel", async () => {
+    const aiStore = {
+      ...store,
+      queryPerformance: async (q: { source: string; scope?: string }) =>
+        q.source !== 'gsc'
+          ? []
+          : q.scope === 'generativeAi'
+            ? [
+                { page: '/b', clicks: 1, impressions: 400 },
+                { page: '/e', clicks: 0, impressions: 20 }, // only in AI Overviews: still listed
+              ]
+            : [
+                { page: '/a', clicks: 1, impressions: 50 },
+                { page: '/b', clicks: 2, impressions: 900 },
+              ],
+    } as unknown as Store;
+    const r = await geoFunnel({ ...ctx, store: aiStore }, { ...range, sortBy: 'googleAiImpressions' });
+    expect(r.googleAi).toEqual({ clicks: 1, impressions: 420 });
+    // The funnel and the search totals stay as they were: AI Overviews are part of Search Console's numbers.
+    expect(r.totals).toEqual({ crawled: 60, cited: 0, aiVisits: 0, clicks: 3 });
+    expect(r.pages.slice(0, 2)).toEqual([
+      { page: '/b', crawled: 10, cited: 0, aiVisits: 0, clicks: 2, impressions: 900, googleAiClicks: 1, googleAiImpressions: 400 },
+      { page: '/e', crawled: 0, cited: 0, aiVisits: 0, clicks: 0, impressions: 0, googleAiClicks: 0, googleAiImpressions: 20 },
+    ]);
+    expect(r.notes.some((n) => n.includes('AI Overviews'))).toBe(false);
+
+    const none = await geoFunnel(ctx, range);
+    expect(none.googleAi).toEqual({ clicks: 0, impressions: 0 });
+    expect(none.notes.some((n) => n.startsWith("No impressions from Google's AI Overviews"))).toBe(true);
+    const off = { store, config: loadConfig({ SITES: JSON.stringify([{ domain: 'acme.com' }]), GSC_GENERATIVE_AI: 'false' }) };
+    expect((await geoFunnel(off, range)).notes).toContain(
+      "Google's generative AI clicks and impressions are not synced (GSC_GENERATIVE_AI is false).",
+    );
   });
 
   it('ends the default window on the last day every synced step has', async () => {

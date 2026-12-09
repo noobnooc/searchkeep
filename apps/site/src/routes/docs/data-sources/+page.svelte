@@ -374,6 +374,13 @@
   the page counts always shrink.
 </p>
 <p>
+  Next to the steps, each page has its clicks and impressions from Google’s AI Overviews and AI Mode
+  (<code>googleAiClicks</code>, <code>googleAiImpressions</code>; their sums are in <code>googleAi</code>), from Search
+  Console’s generative AI data (May 18, 2026 onwards, unless <code>GSC_GENERATIVE_AI</code> is <code>false</code>). They
+  are part of the page’s search clicks and impressions, not a separate step. The dashboard shows them as an
+  <em>AI Overviews</em> column once there are any.
+</p>
+<p>
   The interesting rows are the gaps: pages that are <strong>crawled but not cited</strong> (AI reads them and moves
   on) and pages that are <strong>cited but not clicked</strong> (AI answers the question without sending anyone). Sort
   with <code>sortBy</code> (<code>crawled</code>, <code>cited</code>, <code>aiVisits</code> or <code>clicks</code>);
