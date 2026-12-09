@@ -44,7 +44,9 @@
   });
   // Google's AI Overviews and AI Mode: shown once Search Console reports any for the range.
   const hasGoogleAi = $derived((d?.googleAi.impressions ?? 0) > 0);
-  const allEmpty = $derived(Boolean(d && STEPS.every((s) => d.totals[s.key] === 0)));
+  // Empty only when no funnel step and no Google AI impressions have data, so a Search Console-only
+  // range with AI Overview impressions but no clicks still shows its pages.
+  const allEmpty = $derived(Boolean(d && !hasGoogleAi && STEPS.every((s) => d.totals[s.key] === 0)));
 
   const columns: Column<GeoPage>[] = $derived([
     { key: 'page', label: 'Page', grow: true, render: pageCell },
