@@ -50,7 +50,9 @@ Option 3.
 
 - Cron requests carry no JWT. The cron syncs only after a `ready` flag has been recorded in D1 by a
   request that reached `ready`; any failed check clears the flag. Each cron pass also re-checks the
-  Access application through the API before syncing.
+  Access application through the API before syncing. When that check fails for a passing reason
+  (network error, time-out, HTTP 429 or 5xx) the pass is skipped and the flag kept; after 24 hours
+  of such failures the cron clears the flag anyway (decided in issue #88).
 - The public `/setup` page shows only generic steps: no data, no configuration values, no source
   status, and no action that writes anything.
 

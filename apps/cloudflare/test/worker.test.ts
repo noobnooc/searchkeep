@@ -191,6 +191,38 @@ describe('cron', () => {
     expect(await scheduledSync(env)).toMatch(/locked: policy_too_broad/);
     expect(await new D1Store(env.DB).getMeta(READY_FLAG_KEY)).toBeNull();
   });
+  it('skips passes while the Access check fails for a passing reason, and locks after a day of it', async () => {
+    const env = await makeEnv();
+    await call(env, '/api/status', { headers: { 'cf-access-jwt-assertion': await jwt() } });
+    resetAccessCaches();
+    let apiDown = true;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (apiDown && url.includes('/access/apps')) return new Response('upstream error', { status: 503 });
+      if (url.includes('/access/apps?aud=')) return Response.json({ success: true, result: [accessApp] });
+      if (url.includes('/access/apps/app1')) return Response.json({ success: true, result: accessApp });
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    const store = new D1Store(env.DB);
+    const t0 = new Date('2026-12-01T00:00:00Z');
+    expect(await scheduledSync(env, t0)).toMatch(/^skipped: could not verify Access/);
+    expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    resetAccessCaches();
+    expect(await scheduledSync(env, new Date('2026-12-01T12:00:00Z'))).toMatch(/^skipped: could not verify Access/);
+    expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    // The API answers again: the next pass syncs and the failure clock starts over.
+    apiDown = false;
+    resetAccessCaches();
+    expect(await scheduledSync(env, new Date('2026-12-01T13:00:00Z'))).toMatch(/^(ok|skipped|partial):/);
+    apiDown = true;
+    resetAccessCaches();
+    expect(await scheduledSync(env, new Date('2026-12-02T00:00:00Z'))).toMatch(/^skipped: could not verify Access/);
+    resetAccessCaches();
+    expect(await scheduledSync(env, new Date('2026-12-02T23:00:00Z'))).toMatch(/^skipped: could not verify Access/);
+    resetAccessCaches();
+    expect(await scheduledSync(env, new Date('2026-12-03T00:00:00Z'))).toMatch(/^locked: the Access check has failed since/);
+    expect(await store.getMeta(READY_FLAG_KEY)).toBeNull();
+  });
 });
 
 describe('sites managed in the dashboard', () => {

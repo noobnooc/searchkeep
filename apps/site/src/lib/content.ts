@@ -332,6 +332,47 @@ export const TOOLS: Tool[] = [
     example: 'How often did Googlebot crawl us this week, and which pages returned 404?',
   },
   {
+    name: 'ai_referrals',
+    summary: 'Visits AI assistants sent, by assistant, page and date.',
+    description:
+      'Counts Cloudflare Web Analytics page loads whose referrer is a known AI assistant (ChatGPT, Perplexity, Copilot, Gemini, Claude and others), grouped by assistant, page or date. Without dates, the window ends at the latest day of Web Analytics data. Many assistants strip the referrer, so the numbers are a floor. Needs Web Analytics for the site.',
+    readOnly: true,
+    params: [
+      site,
+      start,
+      end,
+      days(28),
+      {
+        name: 'groupBy',
+        type: 'Array<"refererHost" | "path" | "date">',
+        description: 'Up to three group-by dimensions. Defaults to `["refererHost"]` (per assistant).',
+      },
+      limit(50),
+    ],
+    example: 'Which AI assistants send us visitors, and to which pages?',
+  },
+  {
+    name: 'technical',
+    summary: 'Core Web Vitals per page and Bing crawl issues.',
+    description:
+      "Core Web Vitals per page from Cloudflare Web Analytics (p75 LCP, INP and CLS of real visitors over the window), each rated `good`, `needs_improvement` or `poor` against Google's thresholds, with counts per rating and whether each page passes; and the crawl issues Bing Webmaster Tools reports, by URL and grouped by issue type.",
+    readOnly: true,
+    params: [
+      site,
+      start,
+      { name: 'end', type: 'string', description: 'End of the Core Web Vitals window (YYYY-MM-DD). Defaults to yesterday.' },
+      days(28),
+      {
+        name: 'include',
+        type: 'Array<"vitals" | "crawl_issues">',
+        description: 'Which parts to return. Defaults to both.',
+      },
+      { name: 'failingOnly', type: 'boolean', description: 'List only pages where a metric needs improvement or is poor.' },
+      limit(50),
+    ],
+    example: 'Which of our pages fail LCP?',
+  },
+  {
     name: 'index_coverage',
     summary: 'Indexed and not-indexed sitemap URLs, with reasons and rich results.',
     description:

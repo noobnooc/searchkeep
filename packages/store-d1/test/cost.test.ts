@@ -147,8 +147,22 @@ describe('D1 cost', () => {
       Array.from({ length: 1_000 }, (_, i) => ({ date: '2026-10-01', kind: 'page' as const, page: `/p${i}`, clicks: 1, impressions: 2 })),
     );
     expect(changed).toBeGreaterThanOrEqual(1_000);
-    // The fact table has a primary key and two indexes, pages one unique index.
+    // The fact table has a primary key, pages one unique index.
     expect(store.billedRowsWritten() - before).toBeGreaterThanOrEqual(3 * 1_000);
+  });
+
+  it('bills two rows per new Search Console row: the row and its primary key, no other index', async () => {
+    const store = new D1Store(await freshD1());
+    const rows = (date: string) =>
+      Array.from({ length: 1_000 }, (_, i) => ({ date, kind: 'page' as const, page: `/p${i}`, clicks: 1, impressions: 2 }));
+    await store.writeSearchFacts('acme', 'gsc', rows('2026-10-01'));
+    // The pages exist now, so only the facts of the new day are written (plus a row or two of the
+    // page and query lookups); with the two old `search_facts` indexes it was 4 per row.
+    const before = store.billedRowsWritten();
+    await store.writeSearchFacts('acme', 'gsc', rows('2026-10-02'));
+    const billed = store.billedRowsWritten() - before;
+    expect(billed).toBeGreaterThanOrEqual(2 * 1_000);
+    expect(billed).toBeLessThan(2 * 1_000 + 10);
   });
 
   it('rewrites only the changed rows of a Google Play monthly file read again', async () => {

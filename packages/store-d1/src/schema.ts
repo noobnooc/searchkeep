@@ -65,11 +65,9 @@ export const searchFacts = sqliteTable(
     impressions: integer('impressions').notNull(),
     positionSum: real('position_sum'),
   },
-  (t) => [
-    primaryKey({ columns: [t.siteId, t.source, t.kind, t.date, t.pageId, t.queryId] }),
-    index('search_facts_page').on(t.siteId, t.source, t.pageId),
-    index('search_facts_query').on(t.siteId, t.source, t.queryId),
-  ],
+  // No secondary indexes: every query reads by the primary key's (site, source, kind, date) prefix,
+  // and D1 bills each index entry as a row written (#89).
+  (t) => [primaryKey({ columns: [t.siteId, t.source, t.kind, t.date, t.pageId, t.queryId] })],
 );
 
 /** Raw GSC country × device rows. */
@@ -101,7 +99,7 @@ export const aiCrawlerRequests = sqliteTable(
     status: integer('status').notNull(),
     requests: integer('requests').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.siteId, t.date, t.crawler, t.pageId, t.status] }), index('ai_crawler_page').on(t.siteId, t.pageId)],
+  (t) => [primaryKey({ columns: [t.siteId, t.date, t.crawler, t.pageId, t.status] })],
 );
 
 /** Raw Cloudflare search engine crawler requests (Googlebot, Bingbot, ...), shaped like `ai_crawler_requests`. */
@@ -117,7 +115,7 @@ export const searchCrawlerRequests = sqliteTable(
     status: integer('status').notNull(),
     requests: integer('requests').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.siteId, t.date, t.crawler, t.pageId, t.status] }), index('search_crawler_page').on(t.siteId, t.pageId)],
+  (t) => [primaryKey({ columns: [t.siteId, t.date, t.crawler, t.pageId, t.status] })],
 );
 
 /**
@@ -176,10 +174,7 @@ export const searchSegments = sqliteTable(
     impressions: integer('impressions').notNull(),
     positionSum: real('position_sum'),
   },
-  (t) => [
-    primaryKey({ columns: [t.siteId, t.source, t.kind, t.date, t.itemId, t.country, t.device] }),
-    index('search_segments_item').on(t.siteId, t.source, t.kind, t.itemId),
-  ],
+  (t) => [primaryKey({ columns: [t.siteId, t.source, t.kind, t.date, t.itemId, t.country, t.device] })],
 );
 
 /**

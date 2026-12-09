@@ -9,6 +9,7 @@ import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validatio
 import {
   GEO_SORT_KEYS,
   aiCrawlers,
+  aiReferrals,
   appPerformance,
   appReviews,
   appSearchTerms,
@@ -37,6 +38,7 @@ import {
   searchCrawlers,
   setupStatus,
   submitSitemap,
+  technicalHealth,
   type OpsContext,
   type ReadinessReport,
 } from '@searchkeep/core';
@@ -123,6 +125,8 @@ export const TOOL_NAMES = [
   'geo_funnel',
   'ai_crawlers',
   'search_crawlers',
+  'ai_referrals',
+  'technical',
   'index_coverage',
   'inspect_url',
   'list_sitemaps',
@@ -162,7 +166,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
     {
       jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
       instructions:
-        "Searchkeep answers SEO and GEO questions about the owner's own sites from first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics) kept in their own Cloudflare D1. Start with list_sites. Data is synced daily; GSC lags 2-3 days and Bing is weekly. index_coverage answers indexing questions from a stored snapshot; use inspect_url only for spot checks. It also answers app store (ASO) questions about the owner's own apps from App Store Connect and Google Play Console data: start with list_apps, then app_performance (store funnel), app_search_terms (Google Play search terms), app_reviews and app_stability; App Store data lags 2-5 days and Google Play 3-7 days. Right after deploying, history is still being backfilled: if data looks incomplete, setup_status reports the sync progress. Results are aggregated and capped; use filters and limit to narrow down, and read each result's notes (they say when rows were cut, a step's data ends early, or a filter needs something synced). Rates (ctr, conversion and install rates, shares) are fractions from 0 to 1; fields ending in Pct are percentages; money is in the store's currency, with *Cents fields in cents.",
+        "Searchkeep answers SEO and GEO questions about the owner's own sites from first-party data (Google Search Console, Bing Webmaster Tools, Cloudflare AI and search engine crawler traffic and Web Analytics) kept in their own Cloudflare D1. Start with list_sites. Data is synced daily; GSC lags 2-3 days and Bing is weekly. index_coverage answers indexing questions from a stored snapshot; use inspect_url only for spot checks. technical gives Core Web Vitals per page and Bing crawl issues; ai_referrals gives visits sent by AI assistants. It also answers app store (ASO) questions about the owner's own apps from App Store Connect and Google Play Console data: start with list_apps, then app_performance (store funnel), app_search_terms (Google Play search terms), app_reviews and app_stability; App Store data lags 2-5 days and Google Play 3-7 days. Right after deploying, history is still being backfilled: if data looks incomplete, setup_status reports the sync progress. Results are aggregated and capped; use filters and limit to narrow down, and read each result's notes (they say when rows were cut, a step's data ends early, or a filter needs something synced). Rates (ctr, conversion and install rates, shares) are fractions from 0 to 1; fields ending in Pct are percentages; money is in the store's currency, with *Cents fields in cents.",
     },
   );
 
@@ -372,6 +376,53 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
       annotations: READ_ONLY,
     },
     async (args) => run(() => searchCrawlers(ctx, clean(args))),
+  );
+
+  server.registerTool(
+    'ai_referrals',
+    {
+      title: 'AI assistant referrals',
+      description:
+        'Visits that AI assistants (ChatGPT, Perplexity, Copilot, Gemini, Claude, …) sent to the site, from Cloudflare Web Analytics page loads whose referrer is a known assistant, grouped by assistant (refererHost), page (path) or date. Without dates the window ends at the latest day of Web Analytics data. Many assistants strip the referrer, so this undercounts.',
+      inputSchema: {
+        site: common.site,
+        start: common.start,
+        end: common.end,
+        days: common.days,
+        limit: common.limit,
+        groupBy: z
+          .array(z.enum(['refererHost', 'path', 'date']))
+          .max(3)
+          .optional()
+          .describe('Default [refererHost]. [refererHost, path] gives visits per assistant and page.'),
+      },
+      annotations: READ_ONLY,
+    },
+    async (args) => run(() => aiReferrals(ctx, clean(args))),
+  );
+
+  server.registerTool(
+    'technical',
+    {
+      title: 'Technical health',
+      description:
+        "Core Web Vitals per page (p75 LCP, INP and CLS from Cloudflare Web Analytics real-visitor data, each rated good, needs_improvement or poor against Google's thresholds, with counts per rating and whether each page passes) and the crawl issues Bing Webmaster Tools reports, by URL and grouped by issue type. Use it for questions like which pages fail LCP or what crawl errors Bing sees.",
+      inputSchema: {
+        site: common.site,
+        start: common.start,
+        end: date.optional().describe('End of the Core Web Vitals window (YYYY-MM-DD). Defaults to yesterday.'),
+        days: common.days,
+        limit: common.limit.describe('Maximum pages and crawl issues returned. Default 50.'),
+        include: z
+          .array(z.enum(['vitals', 'crawl_issues']))
+          .max(2)
+          .optional()
+          .describe('Which parts to return. Default both.'),
+        failingOnly: z.boolean().optional().describe('List only pages where a metric needs improvement or is poor. Default false.'),
+      },
+      annotations: READ_ONLY,
+    },
+    async (args) => run(() => technicalHealth(ctx, clean(args))),
   );
 
   server.registerTool(

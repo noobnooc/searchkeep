@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- Syncing writes about half as many billed D1 rows for Search Console data: a migration drops five
+  indexes that no query used (`search_facts_page`, `search_facts_query`, `ai_crawler_page`,
+  `search_crawler_page`, `search_segments_item`). Every query on these tables reads by the primary
+  key, which a test now checks with `EXPLAIN QUERY PLAN`. On D1 Free the history backfill of a large
+  site finishes about twice as fast. The Worker applies the migration on its first request.
+
 - The dashboard's Sync progress card no longer has a separate "Refresh progress" button, which
   looked like **Sync now** beside it. Progress still updates on its own: every minute while syncing,
   when the tab comes back into view, and after **Sync now**.
@@ -94,6 +100,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   unchanged and there is nothing to do by hand.
 
 ### Added
+
+- Two read-only MCP tools for data the dashboard already showed: `ai_referrals` (visits that AI
+  assistants such as ChatGPT and Perplexity sent, by assistant, page or date) and `technical` (Core
+  Web Vitals per page with p75 LCP, INP and CLS rated against Google's thresholds, and Bing crawl
+  issues by URL and type). The server now lists 27 read-only tools.
 
 - Google's own branded / non-branded split of web search (Search Console's `brandedClassification`,
   added to the Search Analytics API in November 2026, with data from February 21, 2026). The sync
@@ -502,6 +513,13 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   reads `apps/cloudflare/.node-version` (`22`), which gives the latest Node.js 22.
 
 ### Fixed
+
+- A passing Cloudflare API problem (network error, time-out, HTTP 429 or 5xx) during the cron's
+  Access check no longer switches the sync off until the dashboard is opened again. The pass is
+  skipped and the ready flag kept; only an answer from the API (application missing, Managed OAuth
+  off, a broad policy, a refused token) locks right away, and 24 hours of failed checks lock too.
+  The Access check also reads an application's reusable policies at the same time instead of one
+  after another.
 
 - Follow-ups to the sync and MCP fixes above. A sync pass now holds its lease for 14 minutes: the
   time budget is checked between steps, so one step with several slow report downloads could

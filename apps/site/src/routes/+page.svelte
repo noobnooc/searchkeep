@@ -45,8 +45,8 @@
   const toolGroups: { icon: IconName; label: string; names: string[] }[] = [
     { icon: 'chart', label: 'Search', names: ['query_performance', 'compare_periods'] },
     { icon: 'zap', label: 'Opportunities', names: ['find_quick_wins', 'find_cannibalization', 'find_ctr_anomalies', 'find_content_decay'] },
-    { icon: 'bot', label: 'AI & GEO', names: ['geo_funnel', 'ai_crawlers'] },
-    { icon: 'globe', label: 'Site', names: ['inspect_url', 'list_sitemaps', 'submit_sitemap'] },
+    { icon: 'bot', label: 'AI & GEO', names: ['geo_funnel', 'ai_crawlers', 'ai_referrals'] },
+    { icon: 'globe', label: 'Site', names: ['technical', 'inspect_url', 'list_sitemaps', 'submit_sitemap'] },
     { icon: 'sparkle', label: 'Apps', names: ['list_apps', 'app_performance', 'app_search_terms', 'app_reviews', 'app_stability'] },
     { icon: 'plug', label: 'Setup', names: ['list_sites', 'setup_status'] },
   ];

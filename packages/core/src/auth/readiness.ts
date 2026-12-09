@@ -29,6 +29,11 @@ export interface AccessInspection {
   broadPolicyReasons: string[];
   /** Non-sensitive error, e.g. missing API permission. */
   error?: string;
+  /**
+   * True when the inspection failed for a passing reason (network error, time-out, HTTP 429 or 5xx)
+   * rather than because the API answered. The result then says nothing about the Access setup.
+   */
+  transient?: boolean;
 }
 
 /** Inspects the access proxy (e.g. Cloudflare Access) — platform specific. */
