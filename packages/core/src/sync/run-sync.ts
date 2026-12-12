@@ -42,6 +42,7 @@ import {
   errorDelay,
   formatUntil,
   GSC_MAX_GAP_DAYS,
+  GSC_RECHECK_MS,
   GSC_REPULL_DAYS,
   GSC_SEGMENT_MONTHS,
   loadSyncMeta,
@@ -586,6 +587,12 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
         /** Web search goes first; the other datasets follow every site's web increment. */
         tier: Unit[];
         splitOnBudget?: boolean;
+        /**
+         * Same-day re-checks once today's increment is done (Search Console publishes a new day at
+         * no fixed hour): `poll` asks every `GSC_RECHECK_MS` (or on Sync now) for the days after
+         * the newest day web search has; `follow` re-pulls only the days web search has gained.
+         */
+        recheck: 'poll' | 'follow';
         pull: (range: DateRange) => Promise<number | null>;
       }) => {
         const chunk = Math.max(1, Math.min(CHUNK_DAYS.gsc, Number(get(opts.keys.chunk)) || CHUNK_DAYS.gsc));
@@ -628,16 +635,50 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           let pending: IsoDate[];
           let ready: boolean;
           let through = progress?.through;
+          let checkedAt = progress?.checkedAt;
+          let newest = progress?.newest;
           const save = () =>
             store.setMeta(
               opts.keys.daily,
-              JSON.stringify({ day: today, pending, ready, ...(through ? { through } : {}) } satisfies GscDailyProgress),
+              JSON.stringify({
+                day: today,
+                pending,
+                ready,
+                ...(through ? { through } : {}),
+                ...(checkedAt ? { checkedAt } : {}),
+                ...(newest ? { newest } : {}),
+              } satisfies GscDailyProgress),
             );
           if (progress && progress.day === today) {
             pending = progress.pending;
             ready = progress.ready ?? pending.length === 0;
+            if (pending.length === 0 && ready) {
+              const latest = await (latestWeb ??= store.latestDate(site.id, 'gsc'));
+              let from: IsoDate | null = null;
+              let to: IsoDate = yesterday;
+              if (opts.recheck === 'poll') {
+                const due = ctx.trigger === 'manual' || !checkedAt || nowMs - Date.parse(checkedAt) >= GSC_RECHECK_MS;
+                if (due && latest && latest < yesterday) from = addDays(latest, 1);
+              } else if (latest && !newest) {
+                // No baseline yet (the first day had no web search data, or an older record): start from here.
+                newest = latest;
+                await save();
+              } else if (latest && newest && latest > newest) {
+                from = addDays(newest, 1);
+                to = minDate(latest, yesterday);
+              }
+              if (from && from <= to) {
+                pending = [];
+                for (let d = to; d >= from; d = addDays(d, -1)) pending.push(d);
+                checkedAt = new Date(nowMs).toISOString();
+                if (latest) newest = latest;
+                await save();
+              }
+            }
           } else {
             const latest = await (latestWeb ??= store.latestDate(site.id, 'gsc'));
+            checkedAt = new Date(nowMs).toISOString();
+            newest = latest ?? undefined;
             let start = addDays(today, -GSC_REPULL_DAYS);
             if (latest && addDays(latest, -3) < start) start = addDays(latest, -3);
             // This dataset's own gaps too: days still outstanding from an earlier day, and the days since
@@ -697,6 +738,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
         months: config.sync.backfillMonths,
         calls: reservedWeb,
         tier: daily,
+        recheck: 'poll',
         pull: async (range) => {
           const totals = await query(range, { dimensions: ['date'] }, 25_000);
           if (totals.length === 0) {
@@ -776,6 +818,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           months: config.sync.backfillMonths,
           calls: reserved,
           tier: extras,
+          recheck: 'follow',
           pull: async (range) => {
             const totals = await query(range, { dimensions: ['date'], type }, 25_000);
             if (totals.length === 0) {
@@ -835,6 +878,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           months: config.sync.backfillMonths,
           calls: 1,
           tier: extras,
+          recheck: 'follow',
           splitOnBudget: false,
           pull: async (range) => {
             const list = await query(range, { dimensions: ['searchAppearance'] }, 1_000);
@@ -863,6 +907,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           months: config.sync.backfillMonths,
           calls: 1,
           tier: extras,
+          recheck: 'follow',
           pull: async (range) => {
             if (range.end < GSC_BRANDED_SINCE) {
               budget.refund('gsc', 1);
@@ -895,6 +940,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
             months: config.sync.backfillMonths,
             calls: reserved,
             tier: extras,
+            recheck: 'follow',
             pull: async (range) => {
               if (range.end < GSC_GENERATIVE_AI_SINCE) {
                 budget.refund('gsc', reserved);
@@ -941,6 +987,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           months: Math.min(config.sync.backfillMonths, GSC_SEGMENT_MONTHS),
           calls: 2,
           tier: extras,
+          recheck: 'follow',
           pull: async (range) => {
             const cap = rangeCap(spanDays(range), perDay);
             const byQuery = await pages(range, { dimensions: ['date', 'query', 'country', 'device'] }, pageRows, cap);

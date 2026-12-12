@@ -13,6 +13,11 @@ export const CF_SEARCH_CRAWLER_LOOKBACK_DAYS = 30;
 export const CF_RUM_LOOKBACK_DAYS = 90;
 /** GSC: re-pull at least this many recent days to catch late data. */
 export const GSC_REPULL_DAYS = 4;
+/**
+ * GSC: once today's increment is done, ask again this often whether a newer day came out
+ * (Search Console publishes a day at no fixed hour). Sync now asks right away.
+ */
+export const GSC_RECHECK_MS = 2 * 3_600_000;
 /** GSC: never try to fill gaps further back than this in the daily job. */
 export const GSC_MAX_GAP_DAYS = 30;
 /** GSC country × device segments of queries and pages (opt-in) keep this much history. */
@@ -161,6 +166,10 @@ export interface GscDailyProgress {
   ready?: boolean;
   /** Newest day of the last increment that completed: the next day's increment starts after it at the latest. */
   through?: IsoDate;
+  /** When the days were last planned or re-checked (ISO timestamp). */
+  checkedAt?: string;
+  /** Newest web search day stored when the days were last planned or re-checked. */
+  newest?: IsoDate;
 }
 
 export interface LastRunMeta {

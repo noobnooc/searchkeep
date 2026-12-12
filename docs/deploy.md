@@ -989,7 +989,8 @@ How the sync works:
   runs as usual. Every call to an API has a time limit (60 seconds, 2 minutes for report downloads), so
   a stalled upstream cannot hold a pass.
 - **The latest days first, for every site:** GSC re-pulls the last 4 days (its data lags 2–3 days)
-  and fills gaps of up to 30 days; the GSC sitemap snapshot and Bing (traffic, queries, pages, crawl
+  and fills gaps of up to 30 days, then asks again every 2 hours for a newer day (Google publishes a
+  day at no fixed hour; one call per site when nothing is new, and **Sync now** asks right away); the GSC sitemap snapshot and Bing (traffic, queries, pages, crawl
   issues) are refreshed in full once a day; Cloudflare adds each missing day of AI crawler requests
   and Web Analytics with Web Vitals (a new site starts with yesterday). This work goes round-robin
   over the sites, so with many sites each one gets its latest days early instead of waiting for all
@@ -1135,7 +1136,9 @@ default.
   organization forbids service account keys. Ask the organization admin for an exception for this
   project, or create the project outside the organization.
 - **Recent days are missing:** GSC data is delayed by a few days; Searchkeep re-pulls the last 4 days
-  on every sync. Query-level totals are lower than site totals because Google hides anonymized
+  once a day and asks for a newer day every 2 hours (**Sync now** asks right away). Searchkeep keeps
+  only Google's final data, so the Search Console web UI, which also shows the last day or two of
+  fresh, not yet final data, can look a day or two ahead. Query-level totals are lower than site totals because Google hides anonymized
   queries.
 
 ### Bing errors
