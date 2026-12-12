@@ -1200,6 +1200,76 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect(await store.getMeta('gsc:backfill:acme')).toBe('2026-08-20');
       });
 
+      it('asks Search Console again during the day for a newer day, and right away on Sync now', async () => {
+        const c = clients();
+        let calls: string[] = [];
+        // Search Console has published days up to `upTo`; it adds one at no fixed hour.
+        let upTo = '2026-10-17';
+        const searchAnalytics = c.gsc!.searchAnalytics.bind(c.gsc);
+        c.gsc!.searchAnalytics = async (req) => {
+          const web = (req.type ?? 'web') === 'web' && !req.scope && !req.searchAppearance && req.dimensions[1] !== 'brandedClassification';
+          calls.push(`${web ? 'web' : 'other'} ${req.startDate}..${req.endDate}`);
+          return (await searchAnalytics(req)).filter((r) => r.keys[0]! <= upTo || !/^\d{4}-/.test(r.keys[0]!));
+        };
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '0', GSC_SEARCH_TYPES: 'image' }, [
+          { id: 'acme', domain: 'acme.com', gscProperty: 'sc-domain:acme.com' },
+        ]);
+        const at = (time: string) => new Date(`2026-10-20T${time}:00Z`);
+        const cron = (time: string) => sync(store, { config: cfg, clients: c, trigger: 'cron', now: at(time) });
+        const webCalls = () => calls.filter((x) => x.startsWith('web '));
+
+        await cron('04:00');
+        expect(await store.latestDate('acme', 'gsc')).toBe('2026-10-17');
+
+        // Within two hours of the last check, a scheduled pass does not ask again.
+        calls = [];
+        upTo = '2026-10-18';
+        await cron('05:45');
+        expect(calls).toEqual([]);
+        expect(await store.latestDate('acme', 'gsc')).toBe('2026-10-17');
+
+        // Two hours on, it asks for the days after the newest one it has.
+        await cron('06:00');
+        expect(webCalls()).toEqual(Array(3).fill('web 2026-10-18..2026-10-19'));
+        expect(await store.latestDate('acme', 'gsc')).toBe('2026-10-18');
+
+        // The other datasets follow the new day on the next pass, without asking on their own before.
+        calls = [];
+        await cron('06:15');
+        expect(webCalls()).toEqual([]);
+        expect(calls.length).toBeGreaterThan(0);
+        expect(calls.every((x) => x.endsWith(' 2026-10-18..2026-10-18'))).toBe(true);
+        calls = [];
+        await cron('06:30');
+        expect(calls).toEqual([]);
+
+        // Sync now asks right away, whenever the last check was.
+        upTo = '2026-10-19';
+        const manual = await sync(store, { config: cfg, clients: c, trigger: 'manual', now: at('06:40') });
+        expect(manual.rowsWritten).toBeGreaterThan(0);
+        expect(webCalls()).toEqual(Array(3).fill('web 2026-10-19..2026-10-19'));
+        expect(await store.latestDate('acme', 'gsc')).toBe('2026-10-19');
+
+        // Once yesterday is in, nothing is asked until the next day.
+        calls = [];
+        await cron('06:45');
+        calls = [];
+        await cron('12:00');
+        expect(calls).toEqual([]);
+
+        // A site whose newest day is long gone asks only for the days the day's increment covered.
+        upTo = '2026-01-01';
+        await store.setMeta(
+          'gsc:daily:acme:progress',
+          JSON.stringify({ day: '2026-10-20', pending: [], ready: true, through: '2026-10-19', checkedAt: '2026-10-20T04:00:00Z' }),
+        );
+        const dormant = Object.create(store) as Store;
+        dormant.latestDate = async () => '2025-06-01';
+        calls = [];
+        await sync(dormant, { config: cfg, clients: c, trigger: 'manual', now: at('13:00') });
+        expect(webCalls()).toEqual(['web 2026-10-16..2026-10-19']);
+      });
+
       it('splits a Search Console range with more rows than fit, keeping GSC_ROWS_PER_DAY per day', async () => {
         const c = clients();
         const searchAnalytics = c.gsc!.searchAnalytics.bind(c.gsc);
