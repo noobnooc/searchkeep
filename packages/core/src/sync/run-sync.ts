@@ -667,6 +667,9 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
                 from = addDays(newest, 1);
                 to = minDate(latest, yesterday);
               }
+              // Only the days the day's increment covered: a site whose newest day is old (dormant, or
+              // gone from Search Console) must not rescan that gap on every re-check.
+              if (from) from = maxDate(from, addDays(today, -GSC_REPULL_DAYS));
               if (from && from <= to) {
                 pending = [];
                 for (let d = to; d >= from; d = addDays(d, -1)) pending.push(d);

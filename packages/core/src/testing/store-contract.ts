@@ -1256,6 +1256,18 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         calls = [];
         await cron('12:00');
         expect(calls).toEqual([]);
+
+        // A site whose newest day is long gone asks only for the days the day's increment covered.
+        upTo = '2026-01-01';
+        await store.setMeta(
+          'gsc:daily:acme:progress',
+          JSON.stringify({ day: '2026-10-20', pending: [], ready: true, through: '2026-10-19', checkedAt: '2026-10-20T04:00:00Z' }),
+        );
+        const dormant = Object.create(store) as Store;
+        dormant.latestDate = async () => '2025-06-01';
+        calls = [];
+        await sync(dormant, { config: cfg, clients: c, trigger: 'manual', now: at('13:00') });
+        expect(webCalls()).toEqual(['web 2026-10-16..2026-10-19']);
       });
 
       it('splits a Search Console range with more rows than fit, keeping GSC_ROWS_PER_DAY per day', async () => {
