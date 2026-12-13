@@ -158,6 +158,7 @@ Routes served by the Worker:
 | Route         | What                                                                              |
 | ------------- | --------------------------------------------------------------------------------- |
 | `/`           | Dashboard (single-page app served as static assets); the setup guide while locked |
+| `/sw.js`      | Service worker that makes the dashboard installable (caches only `/assets/*`)     |
 | `/setup`      | Setup guide (generic steps only, never shows data)                                |
 | `/healthz`    | Liveness check, returns only `{"ok":true}`                                        |
 | `/robots.txt` | Disallows all crawlers, so the deployment is never indexed                        |

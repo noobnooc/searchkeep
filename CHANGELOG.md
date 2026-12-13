@@ -24,6 +24,13 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ## [Unreleased]
 
+### Added
+
+- The dashboard is installable as an app (PWA): "Install" in Chrome and Edge, "Add to Home Screen"
+  on iOS and Android. It opens in its own window behind the same Cloudflare Access login. The
+  service worker caches only the hashed script, style and font bundles; pages, `/api/*` and `/mcp`
+  always go to the network, so data is never stale.
+
 ### Changed
 
 - Search Console's newest day arrives within about 2 hours of Google publishing it, not the next UTC
