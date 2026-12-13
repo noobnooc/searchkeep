@@ -67,7 +67,8 @@
 <ul>
   <li>
     <strong>The latest days first, for every site.</strong> Every day each source is brought up to date before any
-    history is backfilled: Search Console re-pulls the last 4 days and fills gaps of up to 30 days, the sitemap snapshot
+    history is backfilled: Search Console re-pulls the last 4 days and fills gaps of up to 30 days (and asks every 2 hours for a newer day, or
+    right away on Sync now), the sitemap snapshot
     is refreshed, Bing is pulled in full, and Cloudflare adds each missing day of AI crawler requests and Web Analytics.
     This work goes round-robin over the sites, so with many sites each one gets its latest days early. The other
     datasets follow: Search Console’s other search types and search appearance, the opt-in country × device segments,

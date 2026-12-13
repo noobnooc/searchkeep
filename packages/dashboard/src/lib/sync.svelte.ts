@@ -6,7 +6,7 @@
  */
 import { request } from './api';
 import { dateTime, shortDate } from './format';
-import type { AppSyncProgress, DatasetProgress, SiteSyncProgress, SyncDataset, SyncProgressResponse } from './types';
+import type { AppSyncProgress, DatasetProgress, SiteSyncProgress, SyncDataset, SyncProgressResponse, SyncRun } from './types';
 
 const BUSY_MS = 60_000;
 const IDLE_MS = 15 * 60_000;
@@ -45,6 +45,25 @@ class SyncWatch {
     } finally {
       this.loading = false;
       this.schedule();
+    }
+  }
+
+  /** True while a Sync now started from anywhere in the dashboard runs. */
+  syncing = $state(false);
+
+  /**
+   * Sync now: pulls what is due right away (Search Console is asked for a newer day even if it
+   * was asked recently), then refreshes the views and the progress. Throws when the run fails.
+   */
+  async syncNow(): Promise<SyncRun> {
+    this.syncing = true;
+    try {
+      const run = await request<SyncRun>('/api/sync', { method: 'POST' });
+      this.onNewData?.();
+      void this.refresh({ quiet: true });
+      return run;
+    } finally {
+      this.syncing = false;
     }
   }
 

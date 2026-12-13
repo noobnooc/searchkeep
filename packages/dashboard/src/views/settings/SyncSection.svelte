@@ -8,9 +8,9 @@
   import Pill from '../../components/Pill.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
   import SyncProgressCard from '../../components/SyncProgressCard.svelte';
-  import { apiUrl, request } from '../../lib/api';
+  import { apiUrl } from '../../lib/api';
   import { dateTime, int, timeAgo } from '../../lib/format';
-  import { refreshAll, resource } from '../../lib/resource.svelte';
+  import { resource } from '../../lib/resource.svelte';
   import { syncWatch } from '../../lib/sync.svelte';
   import type { Column } from '../../lib/table';
   import type { SyncRun, SyncRunsResponse, SyncTaskResult } from '../../lib/types';
@@ -22,23 +22,18 @@
 
   const runs = resource<SyncRunsResponse>(() => apiUrl('/api/sync-runs', { limit: 15 }));
 
-  let syncing = $state(false);
+  const syncing = $derived(syncWatch.syncing);
   let syncResult = $state.raw<SyncRun | null>(null);
   let syncError = $state.raw<unknown>(null);
 
   async function syncNow() {
-    syncing = true;
     syncError = null;
     syncResult = null;
     try {
-      syncResult = await request<SyncRun>('/api/sync', { method: 'POST' });
-      refreshAll();
+      syncResult = await syncWatch.syncNow();
       await reloadSites();
-      void syncWatch.refresh({ quiet: true });
     } catch (err) {
       syncError = err;
-    } finally {
-      syncing = false;
     }
   }
 

@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- Search Console's newest day arrives within about 2 hours of Google publishing it, not the next UTC
+  day: once a day's increment is done, the sync asks every 2 hours for the days after the newest one
+  it has (one call per site when nothing is new), and the other Search Console datasets follow on
+  the next pass. **Sync now** asks right away.
+- **Sync now** is always in the sidebar, next to when the last sync ran; it was only in Settings →
+  Sync once everything had synced.
 - Syncing writes about half as many billed D1 rows for Search Console data: a migration drops five
   indexes that no query used (`search_facts_page`, `search_facts_query`, `ai_crawler_page`,
   `search_crawler_page`, `search_segments_item`). Every query on these tables reads by the primary
