@@ -1,14 +1,14 @@
 /**
  * The website (apps/site) repeats facts that live in code: the MCP tool list with each tool's
- * read-only flag, and the secrets table. These tests fail when either drifts from the source of
- * truth (packages/mcp and the configuration reference in docs/deploy.md). They compare names and
- * flags only, never wording.
+ * read-only flag, the secrets table and the JSON API routes. These tests fail when any of them
+ * drifts from the source of truth (packages/mcp, the configuration reference in docs/deploy.md and
+ * the Worker's routes in src/index.ts). They compare names and flags only, never wording.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { evaluateReadiness, loadConfig, type Store } from '@searchkeep/core';
 import { handleMcpRequest, TOOL_NAMES } from '@searchkeep/mcp';
-import { SECRETS, TOOLS } from '../../site/src/lib/content.js';
+import { API_ROUTES, SECRETS, TOOLS } from '../../site/src/lib/content.js';
 
 /** Lists the tools the MCP server registers with writes enabled, so every tool is present. */
 async function serverTools(): Promise<{ name: string; annotations: { readOnlyHint?: boolean } }[]> {
@@ -56,6 +56,17 @@ function deploySecrets(): string[] {
   return names;
 }
 
+/** The `/api/*` routes the Worker registers, as "METHOD /path" (dev-only routes left out). */
+function workerRoutes(): string[] {
+  const src = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+  const routes: string[] = [];
+  for (const m of src.matchAll(/\bapp\.(get|post|put|patch|delete)\(\s*'(\/api\/[^']*)'/g)) {
+    if (m[2]!.startsWith('/api/dev/')) continue;
+    routes.push(`${m[1]!.toUpperCase()} ${m[2]}`);
+  }
+  return routes;
+}
+
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 
 describe('website facts', () => {
@@ -78,5 +89,12 @@ describe('website facts', () => {
     const mentioned = new Set(SECRETS.flatMap((s) => [s.name, ...(s.description.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? [])]));
     expect(runbook.filter((name) => !mentioned.has(name))).toEqual([]);
     expect(SECRETS.map((s) => s.name).filter((name) => !runbook.includes(name))).toEqual([]);
+  });
+
+  it('lists exactly the JSON API routes the Worker serves', () => {
+    const worker = workerRoutes();
+    expect(worker.length).toBeGreaterThan(30);
+    const site = API_ROUTES.map((r) => (/^[A-Z]+ /.test(r.route) ? r.route : `GET ${r.route}`));
+    expect(sorted(site)).toEqual(sorted(worker));
   });
 });

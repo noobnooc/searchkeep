@@ -33,6 +33,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's architecture page and `llms-full.txt` name all seven source packages (the app store
+  ones included) and every JSON API route; they listed only the three site sources and about half
+  of the routes. The route list now lives in `apps/site/src/lib/content.ts`, and `pnpm test` checks
+  it against the routes `apps/cloudflare/src/index.ts` serves (`site-facts.test.ts`).
 - Search Console's newest day arrives within about 2 hours of Google publishing it, not the next UTC
   day: once a day's increment is done, the sync asks every 2 hours for the days after the newest one
   it has (one call per site when nothing is new), and the other Search Console datasets follow on

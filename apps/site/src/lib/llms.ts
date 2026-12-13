@@ -1,5 +1,6 @@
 import {
   AGENT_PREREQS,
+  API_ROUTES,
   AGENT_PROMPT,
   FAQS,
   PRINCIPLES,
@@ -55,6 +56,8 @@ export function llmsFullTxt(): string {
 
   const fields = SITE_FIELDS.map((f) => `| \`${f.name}\` | ${f.required ? 'yes' : 'no'} | ${plain(f.description)} |`).join('\n');
 
+  const routes = API_ROUTES.map((r) => (r.note ? `${r.route} (${r.note})` : r.route));
+  const apiRoutes = `${routes.slice(0, -1).join(', ')} and ${routes.at(-1)}`;
   const readiness = READINESS.map(
     (r, i) =>
       `${i + 1}. \`${r.id}\` (${r.label}): ${plain(r.condition)} Dashboard: ${plain(r.dashboard)} MCP and /api: ${plain(r.api)} Cron: ${r.cron}`,
@@ -178,7 +181,7 @@ ${readiness}
 
 ## Architecture
 
-One Worker (\`searchkeep\`, Hono) with three entrances: MCP (/mcp), Dashboard (/ and /api/*) and Cron (scheduled every 15 minutes → core runSync()). JSON API routes: /api/status, /api/sites, /api/site-icon (the site's own icon, read from the site itself), /api/app-icon (the app's icon from App Store Connect, else its linked site's), /api/overview, /api/performance, /api/compare, /api/quick-wins, /api/cannibalization, /api/ctr-anomalies, /api/content-decay, /api/geo-funnel, /api/ai-crawlers, /api/ai-referrals, /api/web-vitals, /api/crawl-issues, /api/sitemaps, POST /api/inspect, /api/setup-status, /api/sync-progress, /api/sync-runs, POST /api/sync and POST /api/import/ai-citations. All call @searchkeep/core, which uses the Store interface (implemented by @searchkeep/store-d1 with Drizzle and D1) and Source adapters (@searchkeep/source-gsc, @searchkeep/source-bing, @searchkeep/source-cloudflare). Core uses only Web-standard APIs. No Durable Objects. Extension points: Store (future Postgres), Auth (any OIDC proxy), scheduler, runtime entry (future Node/Docker, Vercel), sources, configuration.
+One Worker (\`searchkeep\`, Hono) with three entrances: MCP (/mcp), Dashboard (/ and /api/*) and Cron (scheduled every 15 minutes → core runSync()). JSON API routes: ${apiRoutes}. All call @searchkeep/core, which uses the Store interface (implemented by @searchkeep/store-d1 with Drizzle and D1) and Source adapters (@searchkeep/source-gsc, @searchkeep/source-bing, @searchkeep/source-cloudflare, @searchkeep/source-app-store-connect and @searchkeep/source-google-play, plus the optional @searchkeep/source-apple-ads and the opt-in @searchkeep/source-app-store-public). Core uses only Web-standard APIs. No Durable Objects. Extension points: Store (future Postgres), Auth (any OIDC proxy), scheduler, runtime entry (future Node/Docker, Vercel), sources, configuration.
 
 ## Upgrading
 

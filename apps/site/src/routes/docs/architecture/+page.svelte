@@ -12,9 +12,13 @@
 │  ├─ mcp/              MCP tool definitions (call core only)
 │  ├─ dashboard/        Dashboard UI (Svelte + Vite single-page app)
 │  └─ sources/
-│     ├─ gsc/           @searchkeep/source-gsc
-│     ├─ bing/          @searchkeep/source-bing
-│     └─ cloudflare/    @searchkeep/source-cloudflare
+│     ├─ gsc/                @searchkeep/source-gsc
+│     ├─ bing/               @searchkeep/source-bing
+│     ├─ cloudflare/         @searchkeep/source-cloudflare
+│     ├─ app-store-connect/  @searchkeep/source-app-store-connect
+│     ├─ google-play/        @searchkeep/source-google-play
+│     ├─ app-store-public/   @searchkeep/source-app-store-public (opt-in)
+│     └─ apple-ads/          @searchkeep/source-apple-ads (optional)
 ├─ docs/                charter, ADRs, roadmap, deploy runbook
 └─ AGENTS.md            instructions for AI agents working on the repo`;
 
@@ -23,7 +27,7 @@
     { iface: 'Auth', now: 'Cloudflare Access JWT', later: 'Any OIDC proxy, e.g. oauth2-proxy or Pomerium' },
     { iface: 'Scheduler', now: 'Cron Trigger (every 15 minutes) → core runSync()', later: 'Vercel Cron, node-cron calling the same function' },
     { iface: 'Runtime entry', now: 'apps/cloudflare', later: 'apps/node (Docker), Vercel' },
-    { iface: 'Source', now: 'GSC, Bing, Cloudflare', later: 'More first-party sources' },
+    { iface: 'Source', now: 'GSC, Bing, Cloudflare; App Store Connect, Google Play; optional Apple Ads and public App Store feeds', later: 'More first-party sources' },
     { iface: 'Config', now: 'Worker Secrets', later: 'Environment variables' },
   ];
 </script>
