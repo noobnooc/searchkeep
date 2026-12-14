@@ -33,6 +33,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's Deploy page says `npx wrangler` needs Node.js 22.19 or newer, as `docs/deploy.md`
+  does; current wrangler releases refuse to start on older Node.js 22 versions.
 - `pnpm test` also checks the README's JSON API route list against the routes
   `apps/cloudflare/src/index.ts` serves (`site-facts.test.ts`), so a new route cannot be left out of
   the README unnoticed.
