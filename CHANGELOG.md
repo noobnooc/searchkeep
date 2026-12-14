@@ -95,8 +95,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   visits), instead of summing the step over all pages. `geo_funnel` and `/api/geo-funnel` return
   this as a new `funnel` array; `totals` still sums each step over all pages, and the dashboard
   shows it on hover.
-- Development tools are updated: `prettier` 3.10.2, `@cloudflare/workers-types` 5.20261202.1,
-  `@sveltejs/vite-plugin-svelte` 7.3.3 and `svelte-check` 4.7.9; nothing to do by hand.
+- Development tools are updated: `prettier` 3.10.2, `@cloudflare/workers-types` 5.20261209.1,
+  `@sveltejs/vite-plugin-svelte` 7.3.3, `svelte-check` 4.7.9, `@sveltejs/kit` 3.5.2 (website),
+  `miniflare` 5.20261208.1 (tests) and the self-hosted Inter, Inter Tight and IBM Plex Mono fonts;
+  nothing to do by hand. `miniflare` 5.20261208.1 needs Node.js 22.19 or later for working on the
+  repository; deploying is not affected.
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
   do by hand.
@@ -106,7 +109,7 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The Worker never spawns processes, so it
   was not exposed; nothing to do by hand.
 - `dependency-cruiser`, which `pnpm lint` uses to enforce the package boundaries, is updated to
-  18.9.0; no configuration change and nothing to do by hand.
+  18.9.1; no configuration change and nothing to do by hand.
 - The README's JSON API list now covers every route the Worker serves: the app routes, the newer
   site routes (`/api/search-crawlers`, `/api/index-coverage`, `/api/discover`), the routes for sites
   and apps managed in the dashboard, and `/robots.txt` in the route table.
