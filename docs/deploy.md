@@ -145,7 +145,7 @@ You need:
 - **Bing Webmaster Tools** with your sites verified (optional but recommended; its AI Performance
   CSV export provides the "Cited" stage of the GEO funnel, see
   [Troubleshooting](#the-geo-funnel-has-no-cited-step)).
-- Optional, for agents or command-line use: `git`, Node.js 22.12+, pnpm (the version in the root
+- Optional, for agents or command-line use: `git`, Node.js 22.19+, pnpm (the version in the root
   `package.json` `packageManager` field), the GitHub CLI `gh` or a GitHub MCP server, `curl`, `jq`,
   and `gcloud` for step 12. An agent working with Cloudflare needs either the Cloudflare MCP server
   (signed in as you) or a short-lived API token you create for the deployment with edit permissions

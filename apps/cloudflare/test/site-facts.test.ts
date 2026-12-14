@@ -2,7 +2,8 @@
  * The website (apps/site) repeats facts that live in code: the MCP tool list with each tool's
  * read-only flag, the secrets table and the JSON API routes. These tests fail when any of them
  * drifts from the source of truth (packages/mcp, the configuration reference in docs/deploy.md and
- * the Worker's routes in src/index.ts). They compare names and flags only, never wording.
+ * the Worker's routes in src/index.ts). They compare names and flags only, never wording. The
+ * README's route list is checked against the Worker's routes the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -67,6 +68,23 @@ function workerRoutes(): string[] {
   return routes;
 }
 
+/**
+ * The `/api/...` paths the README names in its routes section (from "Routes served by the Worker"
+ * to the ADR pointer), without query strings. Paths only: the prose groups methods freely.
+ */
+function readmeRoutePaths(): string[] {
+  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+  const start = readme.indexOf('Routes served by the Worker');
+  const end = readme.indexOf('The decisions behind this design', start);
+  if (start < 0 || end < 0) throw new Error('README routes section not found');
+  const paths = new Set<string>();
+  for (const m of readme.slice(start, end).matchAll(/`(?:[A-Z]+ )?(\/api\/[^`?\s]*)[^`]*`/g)) {
+    if (m[1] === '/api/*' || m[1]!.startsWith('/api/dev/')) continue;
+    paths.add(m[1]!);
+  }
+  return [...paths];
+}
+
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 
 describe('website facts', () => {
@@ -96,5 +114,14 @@ describe('website facts', () => {
     expect(worker.length).toBeGreaterThan(30);
     const site = API_ROUTES.map((r) => (/^[A-Z]+ /.test(r.route) ? r.route : `GET ${r.route}`));
     expect(sorted(site)).toEqual(sorted(worker));
+  });
+});
+
+describe('README facts', () => {
+  it('names exactly the JSON API paths the Worker serves', () => {
+    const worker = new Set(workerRoutes().map((r) => r.split(' ')[1]!));
+    const readme = readmeRoutePaths();
+    expect(readme.length).toBeGreaterThan(30);
+    expect(sorted(readme)).toEqual(sorted(worker));
   });
 });
