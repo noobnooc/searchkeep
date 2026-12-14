@@ -33,6 +33,9 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `pnpm test` also checks the README's JSON API route list against the routes
+  `apps/cloudflare/src/index.ts` serves (`site-facts.test.ts`), so a new route cannot be left out of
+  the README unnoticed.
 - The website's architecture page and `llms-full.txt` name all seven source packages (the app store
   ones included) and every JSON API route; they listed only the three site sources and about half
   of the routes. The route list now lives in `apps/site/src/lib/content.ts`, and `pnpm test` checks
@@ -98,7 +101,7 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
   do by hand.
-- `hono` is updated to 4.13.23 and `@cfworker/json-schema` to 4.1.7 (patch releases); nothing to
+- `hono` is updated to 4.13.23 and `@cfworker/json-schema` to 4.1.8 (patch releases); nothing to
   do by hand.
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
   advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The Worker never spawns processes, so it
@@ -108,8 +111,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - The README's JSON API list now covers every route the Worker serves: the app routes, the newer
   site routes (`/api/search-crawlers`, `/api/index-coverage`, `/api/discover`), the routes for sites
   and apps managed in the dashboard, and `/robots.txt` in the route table.
-- `wrangler`, which Workers Builds uses to build and deploy the Worker, is updated to 4.171.0;
-  nothing to do by hand.
+- `wrangler`, which Workers Builds uses to build and deploy the Worker, is updated to 4.173.1;
+  nothing to do by hand. It needs Node.js 22.19 or later, so working on the repository
+  (`pnpm install`, `pnpm test`) now does too; the root `package.json` `engines` field,
+  `CONTRIBUTING.md` and `docs/deploy.md` say so. Deploying is not affected: Workers Builds reads
+  `apps/cloudflare/.node-version` (`22`), which gives the latest Node.js 22.
 - The website's Configuration, MCP and Deploy docs and `llms.txt` now name both write tools,
   `submit_sitemap` and `reply_review`, and the permissions each needs; they no longer call
   `submit_sitemap` the only write. `docs/deploy.md` step 15 gives the current tool counts.
