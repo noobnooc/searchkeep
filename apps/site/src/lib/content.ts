@@ -672,6 +672,58 @@ export const TOOLS: Tool[] = [
 /** Tools registered by default; `submit_sitemap` and `reply_review` appear only with `ENABLE_WRITES=true`. */
 export const READ_ONLY_TOOLS = TOOLS.filter((t) => t.readOnly);
 
+/**
+ * The Worker's JSON API, as `apps/cloudflare/src/index.ts` serves it (the dev-only seed route left
+ * out). A route without a method is GET. `apps/cloudflare/test/site-facts.test.ts` checks the list.
+ */
+export const API_ROUTES: { route: string; note?: string }[] = [
+  { route: '/api/status' },
+  { route: '/api/sites' },
+  { route: '/api/site-icon', note: "the site's own icon, read from the site itself" },
+  { route: '/api/app-icon', note: "the app's icon from App Store Connect, else its linked site's" },
+  { route: '/api/overview' },
+  { route: '/api/performance' },
+  { route: '/api/compare' },
+  { route: '/api/quick-wins' },
+  { route: '/api/cannibalization' },
+  { route: '/api/ctr-anomalies' },
+  { route: '/api/content-decay' },
+  { route: '/api/geo-funnel' },
+  { route: '/api/ai-crawlers' },
+  { route: '/api/search-crawlers' },
+  { route: '/api/index-coverage' },
+  { route: '/api/ai-referrals' },
+  { route: '/api/web-vitals' },
+  { route: '/api/crawl-issues' },
+  { route: '/api/sitemaps' },
+  { route: 'POST /api/inspect' },
+  { route: '/api/apps' },
+  { route: '/api/app-performance' },
+  { route: '/api/app-search-terms' },
+  { route: '/api/app-reviews' },
+  { route: '/api/app-stability' },
+  { route: '/api/app-framework-report' },
+  { route: '/api/app-ads' },
+  { route: '/api/app-changes' },
+  { route: '/api/app-revenue' },
+  { route: '/api/app-breakdown' },
+  { route: '/api/app-subscriptions' },
+  { route: '/api/setup-status' },
+  { route: '/api/sync-progress' },
+  { route: '/api/sync-runs' },
+  { route: 'POST /api/sync' },
+  { route: 'POST /api/import/ai-citations' },
+  { route: '/api/discover', note: 'what the stored credentials can see' },
+  { route: '/api/app-discover', note: 'the same for apps' },
+  { route: '/api/site-configs' },
+  { route: 'POST /api/site-configs' },
+  { route: 'DELETE /api/site-configs/:id' },
+  { route: '/api/app-configs' },
+  { route: 'POST /api/app-configs' },
+  { route: 'DELETE /api/app-configs/:id' },
+  { route: 'POST /api/app-configs/:id/enable-app-store' },
+];
+
 export interface Secret {
   name: string;
   required: 'yes' | 'for GSC' | 'for Bing' | 'for apps' | 'optional';
