@@ -118,7 +118,7 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - The website's Configuration, MCP and Deploy docs and `llms.txt` now name both write tools,
   `submit_sitemap` and `reply_review`, and the permissions each needs; they no longer call
   `submit_sitemap` the only write. `docs/deploy.md` step 15 gives the current tool counts.
-- `svelte` is updated to 5.60.2 and `vite` to 8.4.1 (dashboard and website builds); nothing to do
+- `svelte` is updated to 5.60.2 and `vite` to 8.4.2 (dashboard and website builds); nothing to do
   by hand.
 - `miniflare`, which the tests use for a local D1 database, is updated to 5.20261207.0, and the
   test helpers use its new options shape (`workers: [{ config }]`). Test-only change; the Worker is
