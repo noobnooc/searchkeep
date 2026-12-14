@@ -33,6 +33,9 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `pnpm test` also checks the README's JSON API route list against the routes
+  `apps/cloudflare/src/index.ts` serves (`site-facts.test.ts`), so a new route cannot be left out of
+  the README unnoticed.
 - The website's architecture page and `llms-full.txt` name all seven source packages (the app store
   ones included) and every JSON API route; they listed only the three site sources and about half
   of the routes. The route list now lives in `apps/site/src/lib/content.ts`, and `pnpm test` checks
