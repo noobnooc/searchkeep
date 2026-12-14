@@ -25,7 +25,7 @@ curl -s -w ' %{http_code}\\n' -X POST https://searchkeep.example.com/mcp
 curl -s -o /dev/null -D - https://searchkeep.example.com/mcp | grep -iE '^(HTTP|www-authenticate)'
 # HTTP/2 401 and a www-authenticate header pointing to Access (a 302 means Managed OAuth is off)`;
 
-  const accessSecrets = `# Run anywhere with Node.js 22+; wrangler asks you to log in the first time.
+  const accessSecrets = `# Run anywhere with Node.js 22.19+; wrangler asks you to log in the first time.
 npx wrangler secret put ACCESS_TEAM_DOMAIN --name searchkeep   # e.g. myteam.cloudflareaccess.com
 npx wrangler secret put ACCESS_AUD --name searchkeep`;
 
@@ -118,7 +118,7 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
     Cloudflare.
   </li>
   <li>
-    Node.js 22 or newer if you want to set secrets from a terminal with <code>npx wrangler</code>. You can also set
+    Node.js 22.19 or newer if you want to set secrets from a terminal with <code>npx wrangler</code>. You can also set
     every secret in the Cloudflare dashboard instead.
   </li>
 </ul>
