@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isRateLimited, PUBLIC_EMAIL_DOMAINS } from '@searchkeep/core';
-import { broadPolicyReasons, createCloudflareClient, managedOAuthEnabled } from '../src/index.js';
+import { broadPolicyReasons, createCloudflareClient, graphqlWarnings, managedOAuthEnabled } from '../src/index.js';
 
 describe('cloudflare', () => {
   it('detects broad Access policies', () => {
@@ -23,6 +23,42 @@ describe('cloudflare', () => {
     expect(managedOAuthEnabled({ id: 'a', aud: 'x' })).toBe(false);
     expect(managedOAuthEnabled({ id: 'a', aud: 'x', oauth_configuration: {} })).toBe(true);
     expect(managedOAuthEnabled({ id: 'a', aud: 'x', oauth_configuration: { enabled: false } })).toBe(false);
+  });
+
+  it('reads GraphQL warnings of any shape without failing', () => {
+    expect(graphqlWarnings(undefined)).toEqual([]);
+    expect(graphqlWarnings(null)).toEqual([]);
+    expect(graphqlWarnings({ warnings: 'nope' })).toEqual([]);
+    expect(
+      graphqlWarnings({
+        warnings: [
+          { code: 'FIELDS_DEPRECATED', message: 'clientIP is deprecated, use clientIp' },
+          { code: 'NODE_DEPRECATED_ALIAS' },
+          { message: 'only a message' },
+          'plain text',
+          null,
+          42,
+          {},
+        ],
+      }),
+    ).toEqual(['FIELDS_DEPRECATED: clientIP is deprecated, use clientIp', 'NODE_DEPRECATED_ALIAS', 'only a message', 'plain text']);
+  });
+
+  it('reports each GraphQL warning once per client and still returns the data', async () => {
+    const body = JSON.stringify({
+      data: { viewer: { accounts: [{ rumPageloadEventsAdaptiveGroups: [] }] } },
+      extensions: { warnings: [{ code: 'FIELDS_DEPRECATED', message: 'requestHost is deprecated' }] },
+    });
+    const warnings: string[] = [];
+    const cf = createCloudflareClient({
+      apiToken: 't',
+      fetch: (async () => new Response(body)) as unknown as typeof fetch,
+      onWarning: (m) => warnings.push(m),
+    });
+    const range = { start: '2026-10-01', end: '2026-10-01' };
+    expect(await cf.webAnalytics('acct', 'tag', range)).toEqual({ complete: true, rows: [] });
+    await cf.webAnalytics('acct', 'tag', range);
+    expect(warnings).toEqual(['Cloudflare GraphQL: FIELDS_DEPRECATED: requestHost is deprecated']);
   });
 
   it('converts Web Vitals from microseconds and drops -1', async () => {

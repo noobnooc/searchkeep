@@ -48,6 +48,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   the next pass. **Sync now** asks right away.
 - **Sync now** is always in the sidebar, next to when the last sync ran; it was only in Settings →
   Sync once everything had synced.
+- The Cloudflare source writes Cloudflare's non-fatal GraphQL warnings (`extensions.warnings`, for
+  example a deprecated field name) to the Worker log as `Cloudflare GraphQL: <code>: <message>`,
+  once per warning per sync pass, so a deprecated name shows up before Cloudflare removes it. The
+  sync carries on as before.
 - Syncing writes about half as many billed D1 rows for Search Console data: a migration drops five
   indexes that no query used (`search_facts_page`, `search_facts_query`, `ai_crawler_page`,
   `search_crawler_page`, `search_segments_item`). Every query on these tables reads by the primary
