@@ -21,6 +21,11 @@ export interface CloudflareClientOptions {
   apiToken: string;
   accountId?: string | null;
   fetch?: typeof fetch;
+  /**
+   * Called once per distinct non-fatal GraphQL warning (`extensions.warnings`), such as a deprecated
+   * field name. Warnings name schema fields only, never user data.
+   */
+  onWarning?: (message: string) => void;
 }
 
 interface Envelope<T> {
@@ -54,6 +59,28 @@ function isBudgetError(e: { message?: string; extensions?: { code?: string } }):
   return e.extensions?.code === 'budget' || /rate limit|budget depleted/i.test(e.message ?? '');
 }
 
+/**
+ * Non-fatal warnings from `extensions.warnings` (Cloudflare reports deprecated field names, node
+ * aliases and datasets there), as `code: message` strings. Tolerates any shape; never throws.
+ */
+export function graphqlWarnings(extensions: unknown): string[] {
+  const list = (extensions as { warnings?: unknown } | null | undefined)?.warnings;
+  if (!Array.isArray(list)) return [];
+  const out: string[] = [];
+  for (const w of list) {
+    if (typeof w === 'string') {
+      if (w) out.push(w.slice(0, 300));
+      continue;
+    }
+    if (!w || typeof w !== 'object') continue;
+    const { code, message } = w as { code?: unknown; message?: unknown };
+    const text = typeof message === 'string' ? message : '';
+    const tag = typeof code === 'string' || typeof code === 'number' ? String(code) : '';
+    if (text || tag) out.push((tag && text ? `${tag}: ${text}` : tag || text).slice(0, 300));
+  }
+  return out;
+}
+
 /** Web Vitals quantiles arrive in microseconds; -1 means "no sample". */
 function micros(v: unknown): number | null {
   const n = Number(v);
@@ -68,14 +95,22 @@ function cls(v: unknown): number | null {
 export function createCloudflareClient(opts: CloudflareClientOptions): CloudflareAnalyticsClient & CloudflareAccessApi {
   const f = opts.fetch ?? fetch;
   const auth = { authorization: `Bearer ${opts.apiToken}` };
+  /** Warnings already reported by this client: every query of a sync pass would repeat them. */
+  const warned = new Set<string>();
 
   async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const res = await requestJson<{ data?: T; errors?: Array<{ message: string; extensions?: { code?: string } }> | null }>(
-      'cloudflare',
-      `${API}/graphql`,
-      { method: 'POST', headers: auth, body: { query, variables }, fetch: f },
-      describe,
-    );
+    const res = await requestJson<{
+      data?: T;
+      errors?: Array<{ message: string; extensions?: { code?: string } }> | null;
+      extensions?: unknown;
+    }>('cloudflare', `${API}/graphql`, { method: 'POST', headers: auth, body: { query, variables }, fetch: f }, describe);
+    if (opts.onWarning) {
+      for (const w of graphqlWarnings(res.extensions)) {
+        if (warned.has(w)) continue;
+        warned.add(w);
+        opts.onWarning(`Cloudflare GraphQL: ${w}`);
+      }
+    }
     if (res.errors && res.errors.length > 0) {
       const limited = res.errors.some(isBudgetError);
       throw new SourceError(

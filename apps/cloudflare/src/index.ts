@@ -126,7 +126,12 @@ export function buildClients(config: SearchkeepConfig, browser: BrowserFetch | n
         : {}),
     });
   if (config.cloudflare.apiToken)
-    clients.cloudflare = createCloudflareClient({ apiToken: config.cloudflare.apiToken, accountId: config.cloudflare.accountId });
+    clients.cloudflare = createCloudflareClient({
+      apiToken: config.cloudflare.apiToken,
+      accountId: config.cloudflare.accountId,
+      // Deprecated GraphQL names keep working for now; the warning shows which query to update.
+      onWarning: (m) => console.warn(m),
+    });
   // Apps (ADR 0009). The App Store Connect key is the Sales and Reports key; never an Admin key.
   if (config.asc.keyId && config.asc.issuerId && config.asc.privateKey)
     clients.asc = createAscClient({ keyId: config.asc.keyId, issuerId: config.asc.issuerId, privateKey: config.asc.privateKey });
