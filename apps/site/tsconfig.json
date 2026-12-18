@@ -4,5 +4,10 @@
     "strict": true,
     "noUncheckedIndexedAccess": true
   },
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper"
+    }
+  ],
   "include": ["src", "vite.config.ts"]
 }

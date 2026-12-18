@@ -126,6 +126,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `miniflare`, which the tests use for a local D1 database, is updated to 5.20261207.0, and the
   test helpers use its new options shape (`workers: [{ config }]`). Test-only change; the Worker is
   unchanged and there is nothing to do by hand.
+- TypeScript is updated to 7.1 across the workspace (the website was on 6.0, everything else on
+  5.9), with `svelte-check` 4.8.1. `svelte-check` type-checks `.svelte` files under TypeScript 7
+  through the new `@sveltejs/ts-content-mapper` development dependency, enabled with a
+  `contentMappers` entry in the dashboard's and website's `tsconfig.json`; the dashboard's
+  `tsconfig.json` also loads the `vite/client` types for its CSS import. Development-only change:
+  the Worker bundle is unchanged and there is nothing to do by hand.
 
 ### Added
 
