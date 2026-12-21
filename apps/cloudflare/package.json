@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^2.0.0",
+    "@cloudflare/puppeteer": "^3.0.0",
     "@searchkeep/core": "workspace:*",
     "@searchkeep/mcp": "workspace:*",
     "@searchkeep/source-app-store-connect": "workspace:*",
@@ -25,13 +25,13 @@
     "@searchkeep/source-google-play": "workspace:*",
     "@searchkeep/source-gsc": "workspace:*",
     "@searchkeep/store-d1": "workspace:*",
-    "hono": "^4.13.23"
+    "hono": "^5.0.4"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261209.1",
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@searchkeep/dashboard": "workspace:*",
     "@types/node": "^22.19.0",
-    "miniflare": "^5.20261208.1",
+    "miniflare": "^5.20261216.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.176.0"

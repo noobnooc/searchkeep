@@ -99,14 +99,14 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   visits), instead of summing the step over all pages. `geo_funnel` and `/api/geo-funnel` return
   this as a new `funnel` array; `totals` still sums each step over all pages, and the dashboard
   shows it on hover.
-- Development tools are updated: `prettier` 3.10.2, `@cloudflare/workers-types` 5.20261209.1,
-  `@sveltejs/vite-plugin-svelte` 7.3.3, `svelte-check` 4.7.9, `@sveltejs/kit` 3.5.2 (website),
-  `miniflare` 5.20261208.1 (tests) and the self-hosted Inter, Inter Tight and IBM Plex Mono fonts;
-  nothing to do by hand. `miniflare` 5.20261208.1 needs Node.js 22.19 or later for working on the
+- Development tools are updated: `prettier` 3.10.3, `@cloudflare/workers-types` 5.20261216.1,
+  `@sveltejs/vite-plugin-svelte` 7.3.3, `svelte-check` 4.7.9, `@sveltejs/kit` 3.5.3 (website),
+  `miniflare` 5.20261216.0 (tests) and the self-hosted Inter, Inter Tight and IBM Plex Mono fonts;
+  nothing to do by hand. `miniflare` 5.20261216.0 needs Node.js 22.19 or later for working on the
   repository; deploying is not affected.
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
-  is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
-  do by hand.
+  is updated to 3.0 (Puppeteer 26.1, Chrome 159). It needs Node.js compatibility, which the Worker
+  already enables; nothing to do by hand.
 - `@cfworker/json-schema` is updated to 4.1.9 and `@modelcontextprotocol/sdk` to 1.32.3 (patch
   releases); nothing to do by hand.
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
@@ -136,6 +136,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   `contentMappers` entry in the dashboard's and website's `tsconfig.json`; the dashboard's
   `tsconfig.json` also loads the `vite/client` types for its CSS import. Development-only change:
   the Worker bundle is unchanged and there is nothing to do by hand.
+- `hono`, the Worker's HTTP router, is updated to 5.0.4 (major release). The Worker uses only
+  `Hono` and `Context` and none of the APIs or route shapes Hono 5 removed or rejects (`app.mount`,
+  `hono/cloudflare-pages`, regex parameters, optional parameters after a wildcard). Hono 5 needs
+  Node.js 22.12 or later, which the repository already requires. The release also fixes two
+  advisories (GHSA-4g8q-x826-x59j, GHSA-j3r2-rrfw-mq2r) in features Searchkeep does not use.
+  Nothing to do by hand.
 
 ### Added
 
