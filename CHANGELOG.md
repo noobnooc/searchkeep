@@ -105,8 +105,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   nothing to do by hand. `miniflare` 5.20261208.1 needs Node.js 22.19 or later for working on the
   repository; deploying is not affected.
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
-  is updated to 2.x. It needs Node.js compatibility, which the Worker already enables; nothing to
-  do by hand.
+  is updated to 3.0 (Puppeteer 26.1, Chrome 159). It needs Node.js compatibility, which the Worker
+  already enables; nothing to do by hand.
 - `@cfworker/json-schema` is updated to 4.1.9 and `@modelcontextprotocol/sdk` to 1.32.3 (patch
   releases); nothing to do by hand.
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
