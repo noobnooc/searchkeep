@@ -117,7 +117,7 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - The README's JSON API list now covers every route the Worker serves: the app routes, the newer
   site routes (`/api/search-crawlers`, `/api/index-coverage`, `/api/discover`), the routes for sites
   and apps managed in the dashboard, and `/robots.txt` in the route table.
-- `wrangler`, which Workers Builds uses to build and deploy the Worker, is updated to 4.173.1;
+- `wrangler`, which Workers Builds uses to build and deploy the Worker, is updated to 4.176.0;
   nothing to do by hand. It needs Node.js 22.19 or later, so working on the repository
   (`pnpm install`, `pnpm test`) now does too; the root `package.json` `engines` field,
   `CONTRIBUTING.md` and `docs/deploy.md` say so. Deploying is not affected: Workers Builds reads
