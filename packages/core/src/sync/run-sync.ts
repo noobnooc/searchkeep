@@ -1,6 +1,6 @@
 import type { SearchkeepConfig } from '../config.js';
 import { classifyBrandQueries } from '../brand.js';
-import { segmentsEnabled } from '../config.js';
+import { segmentsEnabled, webAnalyticsAccountId } from '../config.js';
 import { AI_CRAWLERS, classifyCrawler, classifySearchCrawler, SEARCH_CRAWLERS, type CrawlerSignature } from '../crawlers.js';
 import { addDays, addMonths, toIsoDate } from '../dates.js';
 import { safeMessage } from '../errors.js';
@@ -1237,8 +1237,9 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
           pull: crawlerPull('search', SEARCH_CRAWLER_PATTERNS, classifySearchCrawler, SEARCH_CRAWLER_ROWS_PER_DAY),
         });
       }
-      if (site.webAnalyticsSiteTag && config.cloudflare.accountId) {
-        const accountId = config.cloudflare.accountId;
+      const rumAccountId = webAnalyticsAccountId(site, config);
+      if (site.webAnalyticsSiteTag && rumAccountId) {
+        const accountId = rumAccountId;
         const tag = site.webAnalyticsSiteTag;
         cloudflareDays({
           task: 'cloudflare.web_analytics',

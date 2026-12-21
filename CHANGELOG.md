@@ -26,6 +26,14 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- Sites can live in different Cloudflare accounts. A site's new optional `cloudflareAccountId`
+  names the account that owns its Web Analytics site (default `CLOUDFLARE_ACCOUNT_ID`, which stays
+  the account the Access check reads). With a user API token that includes several accounts, the
+  dashboard's site form lists the zones and Web Analytics sites of all of them and fills the
+  account in. Crawler data needed no change: a zone ID finds the zone in any account the token
+  reads. `docs/deploy.md` step 10 explains how to make such a token. Adds a nullable column to
+  `site_configs` (migration `0017`, applied automatically).
+
 - The dashboard is installable as an app (PWA): "Install" in Chrome and Edge, "Add to Home Screen"
   on iOS and Android. It opens in its own window behind the same Cloudflare Access login. The
   service worker caches only the hashed script, style and font bundles; pages, `/api/*` and `/mcp`

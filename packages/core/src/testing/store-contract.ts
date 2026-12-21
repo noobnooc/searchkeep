@@ -675,11 +675,19 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         domain: 'shop.example.com',
         cloudflareZoneId: 'zone2',
         webAnalyticsSiteTag: 'tag2',
+        cloudflareAccountId: 'acct2',
         brandRegex: 'shop',
       });
       expect(await store.listSiteConfigs()).toEqual([
         { id: 'blog', domain: 'blog.example.com', bingSiteUrl: 'https://blog.example.com/' },
-        { id: 'shop', domain: 'shop.example.com', cloudflareZoneId: 'zone2', webAnalyticsSiteTag: 'tag2', brandRegex: 'shop' },
+        {
+          id: 'shop',
+          domain: 'shop.example.com',
+          cloudflareZoneId: 'zone2',
+          webAnalyticsSiteTag: 'tag2',
+          cloudflareAccountId: 'acct2',
+          brandRegex: 'shop',
+        },
       ]);
       expect(await store.deleteSiteConfig('blog')).toBe(true);
       expect(await store.deleteSiteConfig('blog')).toBe(false);
@@ -1307,6 +1315,24 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect(perDay).toHaveLength(400);
         // The 100 most clicked of each day.
         expect(Math.min(...perDay.map((r) => r.clicks))).toBe(51);
+      });
+
+      it("reads Web Analytics from the site's own Cloudflare account", async () => {
+        const c = clients();
+        const accounts: string[] = [];
+        const rum = c.cloudflare!.webAnalytics.bind(c.cloudflare);
+        c.cloudflare!.webAnalytics = async (account, tag, range) => {
+          accounts.push(`${account}/${tag}`);
+          return rum(account, tag, range);
+        };
+        const other = 'abcdef0123456789abcdef0123456789';
+        const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '0' }, [
+          { id: 'acme', domain: 'acme.com', webAnalyticsSiteTag: 'tag1' },
+          { id: 'beta', domain: 'beta.dev', webAnalyticsSiteTag: 'tag2', cloudflareAccountId: other },
+        ]);
+        await sync(store, { config: cfg, clients: c, trigger: 'manual', now: NOW, timeBudgetMs: 60_000 });
+        expect(new Set(accounts)).toEqual(new Set(['acct/tag1', `${other}/tag2`]));
+        expect((await store.coverage('beta')).find((x) => x.dataset === 'web_analytics')?.lastDate).toBe('2026-10-19');
       });
 
       it('retries a Cloudflare range the API refuses as shorter ranges', async () => {

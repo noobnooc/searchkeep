@@ -537,6 +537,7 @@ export interface SiteConfig {
   bingSiteUrl?: string;
   cloudflareZoneId?: string;
   webAnalyticsSiteTag?: string;
+  cloudflareAccountId?: string;
   brandRegex?: string;
   origin: 'secret' | 'dashboard';
 }
@@ -550,8 +551,10 @@ export type Discovery<T> = { ok: true; items: T[] } | { ok: false; reason: strin
 export interface DiscoverResponse {
   gscProperties: Discovery<{ siteUrl: string; permissionLevel: string }>;
   bingSites: Discovery<{ url: string; verified: boolean }>;
-  zones: Discovery<{ id: string; name: string }>;
-  webAnalytics: Discovery<{ siteTag: string; host: string | null }>;
+  zones: Discovery<{ id: string; name: string; accountId: string; accountName: string | null }>;
+  webAnalytics: Discovery<{ siteTag: string; host: string | null; accountId: string; accountName: string | null }>;
+  /** CLOUDFLARE_ACCOUNT_ID: sites in this account need no cloudflareAccountId. */
+  cloudflareAccountId: string | null;
 }
 
 // ------------------------------------------------------------------------ apps

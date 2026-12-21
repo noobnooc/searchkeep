@@ -2,7 +2,7 @@
  * How far the sync has come, per site and dataset, from the cursors the sync
  * keeps. Cheap to compute (a handful of reads), so the dashboard can poll it.
  */
-import type { SearchkeepConfig } from '../config.js';
+import { webAnalyticsAccountId, type SearchkeepConfig } from '../config.js';
 import { addDays, addMonths, toIsoDate } from '../dates.js';
 import type { SourceClients } from '../sources.js';
 import type { Store } from '../store.js';
@@ -284,7 +284,7 @@ export async function syncProgress(ctx: ProgressContext): Promise<SyncProgressRe
         ),
       );
     }
-    if (clients.cloudflare && site.webAnalyticsSiteTag && config.cloudflare.accountId) {
+    if (clients.cloudflare && site.webAnalyticsSiteTag && webAnalyticsAccountId(site, config)) {
       datasets.push(cloudflare(site, 'web_analytics', syncKeys.cfRum(site.id), syncKeys.cfRumFrom(site.id), CF_RUM_LOOKBACK_DAYS, 2));
     }
 

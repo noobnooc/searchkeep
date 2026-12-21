@@ -390,6 +390,7 @@ export class D1Store implements Store {
       if (r.bingSiteUrl) site.bingSiteUrl = r.bingSiteUrl;
       if (r.cloudflareZoneId) site.cloudflareZoneId = r.cloudflareZoneId;
       if (r.webAnalyticsSiteTag) site.webAnalyticsSiteTag = r.webAnalyticsSiteTag;
+      if (r.cloudflareAccountId) site.cloudflareAccountId = r.cloudflareAccountId;
       if (r.brandRegex) site.brandRegex = r.brandRegex;
       return site;
     });
@@ -402,6 +403,7 @@ export class D1Store implements Store {
       bingSiteUrl: site.bingSiteUrl ?? null,
       cloudflareZoneId: site.cloudflareZoneId ?? null,
       webAnalyticsSiteTag: site.webAnalyticsSiteTag ?? null,
+      cloudflareAccountId: site.cloudflareAccountId ?? null,
       brandRegex: site.brandRegex ?? null,
     };
     await this.orm

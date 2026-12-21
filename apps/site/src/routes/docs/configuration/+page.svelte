@@ -118,6 +118,13 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
     site tag appears in the address bar as <code>siteTag~in=&lt;tag&gt;</code>. It is <em>not</em> the <code>token</code>
     value in the JavaScript snippet. Web Analytics also needs <code>CLOUDFLARE_ACCOUNT_ID</code>.
   </li>
+  <li>
+    <strong>cloudflareAccountId</strong>: only for a site whose Web Analytics is in another Cloudflare account than
+    <code>CLOUDFLARE_ACCOUNT_ID</code>, such as a company account you are a member of. It is the account ID on that
+    account’s <strong>Account home</strong>. Make <code>CLOUDFLARE_API_TOKEN</code> under <strong>My Profile → API Tokens</strong>
+    and include every account and its zones in it, with <strong>Account Settings: Read</strong> added; the dashboard’s site
+    form then lists the sites of all of them and fills this field in.
+  </li>
 </ul>
 <Callout kind="note" title="Changing a site id">
   <p>

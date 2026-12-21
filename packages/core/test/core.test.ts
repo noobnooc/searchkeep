@@ -28,10 +28,12 @@ import {
   SearchkeepError,
   sniffImage,
   validateSite,
+  webAnalyticsAccountId,
+  discoverSources,
   weekStart,
   withStoredSites,
 } from '../src/index.js';
-import type { AscClient, Store } from '../src/index.js';
+import type { AscClient, OpsContext, Store } from '../src/index.js';
 
 function b64url(bytes: ArrayBuffer | Uint8Array | string): string {
   const arr = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -194,7 +196,59 @@ describe('sites', () => {
     expect(validateSite({ domain: 'a.com', gscProperty: 'example.com' })).toHaveProperty('error');
     expect(validateSite({ domain: 'a.com', brandRegex: '(' })).toHaveProperty('error');
     expect(validateSite({ domain: 'a.com', cloudflareZoneId: 'x y' })).toHaveProperty('error');
+    expect(validateSite({ domain: 'a.com', cloudflareAccountId: 'acct' })).toHaveProperty('error');
+    expect(validateSite({ domain: 'a.com', cloudflareAccountId: 'ABCDEF0123456789ABCDEF0123456789' })).toEqual({
+      site: { id: 'a-com', domain: 'a.com', cloudflareAccountId: 'abcdef0123456789abcdef0123456789' },
+    });
     expect(normalizeDomain(' HTTPS://Docs.Acme.com:443/path ')).toBe('docs.acme.com');
+  });
+
+  it('reads Web Analytics from the site account, else CLOUDFLARE_ACCOUNT_ID', () => {
+    const config = { cloudflare: { accountId: 'main', apiToken: 't' } };
+    expect(webAnalyticsAccountId({ id: 'a', domain: 'a.com', cloudflareAccountId: 'other' }, config)).toBe('other');
+    expect(webAnalyticsAccountId({ id: 'a', domain: 'a.com' }, config)).toBe('main');
+    expect(webAnalyticsAccountId({ id: 'a', domain: 'a.com' }, { cloudflare: { accountId: null, apiToken: 't' } })).toBeNull();
+  });
+
+  it('discovers zones and Web Analytics sites in every account the token reads', async () => {
+    const ctx = (listAccounts: () => Promise<Array<{ id: string; name: string }>>) =>
+      ({
+        config: loadConfig({ CLOUDFLARE_ACCOUNT_ID: 'main', CLOUDFLARE_API_TOKEN: 't' }),
+        clients: {
+          cloudflare: {
+            listAccounts,
+            listZones: async (a: string) => {
+              if (a === 'broken') throw new Error('no access');
+              return [{ id: `zone-${a}`, name: `${a}.com` }];
+            },
+            listWebAnalyticsSites: async (a: string) => [{ siteTag: `tag-${a}`, host: `${a}.com` }],
+          },
+        },
+      }) as unknown as OpsContext;
+    const res = await discoverSources(
+      ctx(async () => [
+        { id: 'company', name: 'Company' },
+        { id: 'main', name: 'Me' },
+      ]),
+    );
+    expect(res.cloudflareAccountId).toBe('main');
+    expect(res.zones).toEqual({
+      ok: true,
+      items: [
+        { id: 'zone-main', name: 'main.com', accountId: 'main', accountName: 'Me' },
+        { id: 'zone-company', name: 'company.com', accountId: 'company', accountName: 'Company' },
+      ],
+    });
+    expect(res.webAnalytics.ok && res.webAnalytics.items.map((w) => w.accountId)).toEqual(['main', 'company']);
+    // An account token cannot list accounts; one account failing leaves the others.
+    const fallback = await discoverSources(
+      ctx(async () => {
+        throw new Error('forbidden');
+      }),
+    );
+    expect(fallback.zones).toEqual({ ok: true, items: [{ id: 'zone-main', name: 'main.com', accountId: 'main', accountName: null }] });
+    const partial = await discoverSources(ctx(async () => [{ id: 'broken', name: 'Broken' }]));
+    expect(partial.zones.ok && partial.zones.items.map((z) => z.accountId)).toEqual(['main']);
   });
 
   it('merges dashboard sites, secret wins on id conflicts', () => {

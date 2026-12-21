@@ -51,6 +51,11 @@ export interface SiteConfig {
   cloudflareZoneId?: string;
   /** Cloudflare Web Analytics site tag (referrers, page views, Web Vitals). */
   webAnalyticsSiteTag?: string;
+  /**
+   * Cloudflare account that owns the Web Analytics site, when it is not the account in
+   * CLOUDFLARE_ACCOUNT_ID (sites spread over several accounts). The API token must be able to read it.
+   */
+  cloudflareAccountId?: string;
   /** Overrides the global brand regex for this site. */
   brandRegex?: string;
   /** Where the site is defined: the SITES secret (read-only) or the dashboard. */
