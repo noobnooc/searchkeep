@@ -136,6 +136,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   `contentMappers` entry in the dashboard's and website's `tsconfig.json`; the dashboard's
   `tsconfig.json` also loads the `vite/client` types for its CSS import. Development-only change:
   the Worker bundle is unchanged and there is nothing to do by hand.
+- `hono`, the Worker's HTTP router, is updated to 5.0.4 (major release). The Worker uses only
+  `Hono` and `Context` and none of the APIs or route shapes Hono 5 removed or rejects (`app.mount`,
+  `hono/cloudflare-pages`, regex parameters, optional parameters after a wildcard). Hono 5 needs
+  Node.js 22.12 or later, which the repository already requires. The release also fixes two
+  advisories (GHSA-4g8q-x826-x59j, GHSA-j3r2-rrfw-mq2r) in features Searchkeep does not use.
+  Nothing to do by hand.
 
 ### Added
 
