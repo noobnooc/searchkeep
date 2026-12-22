@@ -33,6 +33,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's MCP reference lists `includeVolumePurchases` of `app_performance`, marks the required
+  parameters of `app_framework_report` and `reply_review` as required, says that `compare_periods`
+  derives a missing end of the comparison period, and no longer calls `submit_sitemap` the only tool
+  that writes. `pnpm test` now compares every tool's parameters, required flags and listed values
+  with the MCP server's (`site-facts.test.ts`).
 - The website's Deploy page says `npx wrangler` needs Node.js 22.19 or newer, as `docs/deploy.md`
   does; current wrangler releases refuse to start on older Node.js 22 versions.
 - `pnpm test` also checks the README's JSON API route list against the routes
