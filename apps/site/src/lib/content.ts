@@ -186,9 +186,10 @@ export const TOOLS: Tool[] = [
       {
         name: 'compareStart',
         type: 'YYYY-MM-DD',
-        description: 'Start of the comparison period. Set it together with `compareEnd`; otherwise the previous period is used.',
+        description:
+          'Start of the comparison period. Defaults to the equal-length period right before. Give only one end and the other is derived, so both periods have the same length.',
       },
-      { name: 'compareEnd', type: 'YYYY-MM-DD', description: 'End of the comparison period.' },
+      { name: 'compareEnd', type: 'YYYY-MM-DD', description: 'End of the comparison period. See `compareStart`.' },
       brand,
       limit(20),
     ],
@@ -429,7 +430,7 @@ export const TOOLS: Tool[] = [
     readOnly: true,
     params: [
       app,
-      { name: 'report', type: 'string', description: 'Required. The report name as chosen for the app.' },
+      { name: 'report', type: 'string', required: true, description: 'The report name as chosen for the app.' },
       start,
       end,
       days(28),
@@ -465,9 +466,9 @@ export const TOOLS: Tool[] = [
     readOnly: false,
     params: [
       app,
-      { name: 'store', type: '"apple" | "play"', description: 'Required.' },
-      { name: 'reviewId', type: 'string', description: 'Required. From app_reviews.' },
-      { name: 'text', type: 'string', description: 'Required. The reply.' },
+      { name: 'store', type: '"apple" | "play"', required: true, description: 'The store the review is in.' },
+      { name: 'reviewId', type: 'string', required: true, description: 'From `app_reviews`.' },
+      { name: 'text', type: 'string', required: true, description: 'The reply.' },
       { name: 'confirmToken', type: 'string', description: 'From the preview, after the user confirmed.' },
     ],
     example: 'Draft a reply to the newest one-star review and post it after I approve.',
@@ -476,7 +477,7 @@ export const TOOLS: Tool[] = [
     name: 'submit_sitemap',
     summary: 'Submit a sitemap to Search Console. Off by default.',
     description:
-      'The only tool that writes to an external system. It is not registered unless `ENABLE_WRITES` is `true`, and it needs the service account to have Full (not Restricted) permission on the GSC property. It is annotated as a write so MCP clients ask before running it.',
+      'Writes to an external system: it submits the sitemap to Search Console. It is not registered unless `ENABLE_WRITES` is `true`, and it needs the service account to have Full (not Restricted) permission on the GSC property. It is annotated as a write so MCP clients ask before running it.',
     readOnly: false,
     params: [site, { name: 'sitemapUrl', type: 'string', required: true, description: 'Absolute `https` URL of the sitemap.' }],
   },
@@ -501,7 +502,7 @@ export const TOOLS: Tool[] = [
     name: 'app_performance',
     summary: 'The store funnel, revenue and sessions of an app, per store, against the previous period.',
     description:
-      'Impressions (App Store), page views (App Store product page views, Google Play store listing visitors), downloads (first-time downloads, store listing acquisitions), redownloads, installs, deletions, active devices and conversion rates per store, plus App Store revenue (purchases, proceeds and sales in USD, paying users, proceeds per download) and sessions (sessions, average length, sessions per device), compared with the previous period of the same length. `groupBy` adds rows by date, week, month, store, territory, source (search, browse, app_referrer, web_referrer, referral, ...) or referrer: the websites, apps and UTM sources that sent people to the store page, with your own site marked; `page_type` and `page_title` list the App Store funnel per product page type, custom product page and in-app event. Institutional purchases (App Store licenses bought in bulk through Apple Business Manager or Apple School Manager) are left out of the totals and trends and listed only by source. With the opt-in public feeds, it also returns your app’s App Store chart positions.',
+      'Impressions (App Store), page views (App Store product page views, Google Play store listing visitors), downloads (first-time downloads, store listing acquisitions), redownloads, installs, deletions, active devices and conversion rates per store, plus App Store revenue (purchases, proceeds and sales in USD, paying users, proceeds per download) and sessions (sessions, average length, sessions per device), compared with the previous period of the same length. `groupBy` adds rows by date, week, month, store, territory, source (search, browse, app_referrer, web_referrer, referral, ...) or referrer: the websites, apps and UTM sources that sent people to the store page, with your own site marked; `page_type` and `page_title` list the App Store funnel per product page type, custom product page and in-app event. Institutional purchases (App Store licenses bought in bulk through Apple Business Manager or Apple School Manager) are left out of the totals, trends and rates unless `includeVolumePurchases` is `true`, and listed by source. With the opt-in public feeds, it also returns your app’s App Store chart positions.',
     readOnly: true,
     params: [
       app,
@@ -526,6 +527,11 @@ export const TOOLS: Tool[] = [
         name: 'includeChanges',
         type: 'boolean',
         description: 'List each day’s store changes in the series (see app_changes). Default `true`.',
+      },
+      {
+        name: 'includeVolumePurchases',
+        type: 'boolean',
+        description: 'Count institutional purchases (bulk licenses) in the totals, trends and rates. Default `false`.',
       },
       limit(50),
     ],

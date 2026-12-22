@@ -1,9 +1,10 @@
 /**
  * The website (apps/site) repeats facts that live in code: the MCP tool list with each tool's
- * read-only flag, the secrets table and the JSON API routes. These tests fail when any of them
- * drifts from the source of truth (packages/mcp, the configuration reference in docs/deploy.md and
- * the Worker's routes in src/index.ts). They compare names and flags only, never wording. The
- * README's route list is checked against the Worker's routes the same way.
+ * read-only flag and parameters, the secrets table and the JSON API routes. These tests fail when
+ * any of them drifts from the source of truth (packages/mcp, the configuration reference in
+ * docs/deploy.md and the Worker's routes in src/index.ts). They compare names, flags and listed
+ * values only, never wording. The README's route list is checked against the Worker's routes the
+ * same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -11,8 +12,19 @@ import { evaluateReadiness, loadConfig, type Store } from '@searchkeep/core';
 import { handleMcpRequest, TOOL_NAMES } from '@searchkeep/mcp';
 import { API_ROUTES, SECRETS, TOOLS } from '../../site/src/lib/content.js';
 
+interface SchemaProperty {
+  enum?: unknown[];
+  items?: { enum?: unknown[] };
+}
+
+interface ServerTool {
+  name: string;
+  annotations: { readOnlyHint?: boolean };
+  inputSchema: { properties?: Record<string, SchemaProperty>; required?: string[] };
+}
+
 /** Lists the tools the MCP server registers with writes enabled, so every tool is present. */
-async function serverTools(): Promise<{ name: string; annotations: { readOnlyHint?: boolean } }[]> {
+async function serverTools(): Promise<ServerTool[]> {
   const store = new Proxy({} as Store, {
     get: () => async () => [],
   });
@@ -37,7 +49,7 @@ async function serverTools(): Promise<{ name: string; annotations: { readOnlyHin
         }),
     },
   );
-  const json = (await res.json()) as { result: { tools: { name: string; annotations: { readOnlyHint?: boolean } }[] } };
+  const json = (await res.json()) as { result: { tools: ServerTool[] } };
   return json.result.tools;
 }
 
@@ -97,6 +109,37 @@ describe('website facts', () => {
     expect(sorted(tools.map((t) => t.name))).toEqual(sorted(TOOL_NAMES));
     const server = Object.fromEntries(tools.map((t) => [t.name, t.annotations.readOnlyHint === true]));
     const site = Object.fromEntries(TOOLS.map((t) => [t.name, t.readOnly]));
+    expect(site).toEqual(server);
+  });
+
+  it('lists the same parameters as the server, with the same ones required', async () => {
+    const server = Object.fromEntries(
+      (await serverTools()).map((t) => {
+        const required = new Set(t.inputSchema.required ?? []);
+        return [t.name, sorted(Object.keys(t.inputSchema.properties ?? {}).map((p) => (required.has(p) ? `${p} (required)` : p)))];
+      }),
+    );
+    const site = Object.fromEntries(
+      TOOLS.map((t) => [t.name, sorted(t.params.map((p) => (p.required ? `${p.name} (required)` : p.name)))]),
+    );
+    expect(site).toEqual(server);
+  });
+
+  it('lists the same values as the server where a parameter type spells them out', async () => {
+    const schemas = new Map((await serverTools()).map((t) => [t.name, t.inputSchema.properties ?? {}]));
+    const site: Record<string, string[]> = {};
+    const server: Record<string, string[]> = {};
+    for (const tool of TOOLS) {
+      for (const param of tool.params) {
+        const values = [...param.type.matchAll(/"([^"]*)"/g)].map((m) => m[1]!);
+        if (values.length === 0) continue;
+        const schema = schemas.get(tool.name)?.[param.name];
+        const key = `${tool.name}.${param.name}`;
+        site[key] = sorted(values);
+        server[key] = sorted((schema?.enum ?? schema?.items?.enum ?? []).map(String));
+      }
+    }
+    expect(Object.keys(site).length).toBeGreaterThan(20);
     expect(site).toEqual(server);
   });
 
