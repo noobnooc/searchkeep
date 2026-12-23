@@ -1335,6 +1335,83 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
         expect((await store.coverage('beta')).find((x) => x.dataset === 'web_analytics')?.lastDate).toBe('2026-10-19');
       });
 
+      describe('when the Web Analytics account or tag of a site changes', () => {
+        const OTHER = 'abcdef0123456789abcdef0123456789';
+        const NEXT_DAY = new Date(NOW.getTime() + 86_400_000);
+        const siteWith = (extra: object) =>
+          config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '0' }, [
+            { id: 'acme', domain: 'acme.com', webAnalyticsSiteTag: 'tag1', ...extra },
+          ]);
+        /** Only the sources in `known` have rows; the others answer with none, without an error. */
+        const rumClients = (known: string[]) => {
+          const c = clients();
+          const ranges: string[] = [];
+          const rum = c.cloudflare!.webAnalytics.bind(c.cloudflare);
+          const vitals = c.cloudflare!.webVitals.bind(c.cloudflare);
+          c.cloudflare!.webAnalytics = async (account, tag, range) => {
+            ranges.push(`${range.start}..${range.end}`);
+            return known.includes(`${account}/${tag}`) ? rum(account, tag, range) : { complete: true, rows: [] };
+          };
+          c.cloudflare!.webVitals = async (account, tag, range) =>
+            known.includes(`${account}/${tag}`) ? vitals(account, tag, range) : { complete: true, rows: [] };
+          return { c, ranges };
+        };
+        const run = (cfg: SearchkeepConfig, c: SourceClients, now = NOW) =>
+          sync(store, { config: cfg, clients: c, trigger: 'cron', now, timeBudgetMs: 60_000 });
+        const rumDays = async () => (await store.coverage('acme')).find((x) => x.dataset === 'web_analytics');
+        const WINDOW = ['2026-10-19..2026-10-19', '2026-07-22..2026-10-18'];
+
+        it.each([
+          ['account', { cloudflareAccountId: OTHER }, `${OTHER}/tag1`],
+          ['tag', { webAnalyticsSiteTag: 'tag9' }, 'acct/tag9'],
+        ])('pulls the window again after the %s is corrected and nothing was stored', async (_what, corrected, source) => {
+          const { c, ranges } = rumClients([source]);
+          await run(siteWith({}), c);
+          expect(ranges.splice(0)).toEqual(WINDOW);
+          expect(await rumDays()).toMatchObject({ firstDate: null });
+
+          await run(siteWith(corrected), c);
+          expect(ranges.splice(0)).toEqual(WINDOW);
+          expect(await rumDays()).toMatchObject({ firstDate: '2026-07-22', lastDate: '2026-10-19' });
+
+          await run(siteWith(corrected), c);
+          expect(ranges).toEqual([]);
+        });
+
+        it('pulls a site synced empty before the source was recorded once more, and only once', async () => {
+          const { c, ranges } = rumClients([]);
+          await store.setMeta(syncKeys.cfRum('acme'), '2026-10-19');
+          await store.setMeta(syncKeys.cfRumFrom('acme'), '2026-07-22');
+          await store.setMeta(syncKeys.cfRumChunk('acme'), '1');
+          await run(siteWith({}), c);
+          expect(ranges.splice(0)).toEqual(WINDOW);
+          await run(siteWith({}), c);
+          expect(ranges.splice(0)).toEqual([]);
+          await run(siteWith({}), c, NEXT_DAY);
+          expect(ranges).toEqual(['2026-10-20..2026-10-20']);
+        });
+
+        it('keeps stored data and its cursors', async () => {
+          const { c, ranges } = rumClients(['acct/tag1', `${OTHER}/tag1`]);
+          await run(siteWith({}), c);
+          ranges.splice(0);
+          await run(siteWith({ cloudflareAccountId: OTHER }), c);
+          expect(ranges).toEqual([]);
+          await run(siteWith({ cloudflareAccountId: OTHER }), c, NEXT_DAY);
+          expect(ranges).toEqual(['2026-10-20..2026-10-20']);
+          expect(await rumDays()).toMatchObject({ firstDate: '2026-07-22', lastDate: '2026-10-20' });
+        });
+
+        it('keeps the cursors of a site that has only Web Vitals', async () => {
+          const { c, ranges } = rumClients([]);
+          await store.setMeta(syncKeys.cfRum('acme'), '2026-10-19');
+          await store.setMeta(syncKeys.cfRumFrom('acme'), '2026-07-22');
+          await store.writeWebVitals('acme', [{ date: '2026-10-01', path: '/', lcpP75: 1800, inpP75: 100, clsP75: 0.01, samples: 5 }]);
+          await run(siteWith({}), c);
+          expect(ranges).toEqual([]);
+        });
+      });
+
       it('retries a Cloudflare range the API refuses as shorter ranges', async () => {
         const c = clients();
         const crawl = c.cloudflare!.crawlerRequests.bind(c.cloudflare);

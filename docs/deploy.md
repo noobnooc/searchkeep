@@ -1178,9 +1178,13 @@ default.
   Cloudflare's GraphQL API keeps at least 31 days of HTTP request data, so the first sync goes back
   30 days; older crawler traffic cannot be recovered.
 - **Web Analytics:** `webAnalyticsSiteTag` must be the site tag, not the snippet token, and
-  `CLOUDFLARE_ACCOUNT_ID` must be set. Web Analytics keeps about six months; the first sync goes back
-  90 days. Accounts with the EU data boundary enabled cannot query Web Analytics (RUM) data through
-  the API.
+  `CLOUDFLARE_ACCOUNT_ID` must be set. When the Web Analytics site is in another Cloudflare
+  account, the site also needs that account's ID in `cloudflareAccountId` (see
+  [sites in several accounts](#10-cloudflare-account-id-and-api-token)). A wrong tag or account
+  may show no error, only no data. After you correct it, the next sync goes back 90 days again if
+  the site has no Web Analytics data yet. Web Analytics keeps about six months; the first sync
+  goes back 90 days. Accounts with the EU data boundary enabled cannot query Web Analytics (RUM)
+  data through the API.
 
 ### The GEO funnel has no "Cited" step
 

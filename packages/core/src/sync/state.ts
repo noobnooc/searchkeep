@@ -85,6 +85,8 @@ export const syncKeys = {
   cfSearchCrawlersChunk: (site: string) => `cf:search_crawlers:chunk:${site}`,
   cfRum: (site: string) => `cf:rum:${site}`,
   cfRumFrom: (site: string) => `cf:rum:from:${site}`,
+  /** Account and site tag (`<account>/<tag>`) the Web Analytics cursors belong to. */
+  cfRumSource: (site: string) => `cf:rum:source:${site}`,
   /** Days per request, when smaller than the default (stored after a range had to be split). */
   gscChunk: (site: string) => `gsc:chunk:${site}`,
   cfCrawlersChunk: (site: string) => `cf:crawlers:chunk:${site}`,

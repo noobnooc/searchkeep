@@ -508,6 +508,37 @@ function spanDays(range: DateRange): number {
 const minDate = (a: IsoDate, b: IsoDate) => (a < b ? a : b);
 const maxDate = (a: IsoDate, b: IsoDate) => (a > b ? a : b);
 
+/**
+ * A wrong account or site tag answers with no rows, which looks like a site without visits: the
+ * cursors move, and the days stay empty once the setting is corrected. So when the source differs
+ * from the one last synced (or none was recorded yet) and the site has no Web Analytics data, its
+ * cursors in `meta` and the store are cleared and the window is pulled again, once per change.
+ * Stored data and its cursors are left alone, so two sources are never mixed for the same days.
+ */
+async function restartWebAnalyticsOnNewSource(
+  store: Store,
+  siteId: string,
+  source: string,
+  today: IsoDate,
+  meta: Record<string, string>,
+): Promise<void> {
+  const sourceKey = syncKeys.cfRumSource(siteId);
+  if (meta[sourceKey] === source) return;
+  const cursors = [syncKeys.cfRum(siteId), syncKeys.cfRumFrom(siteId), syncKeys.cfRumChunk(siteId)].filter((k) => meta[k] !== undefined);
+  if (cursors.length > 0) {
+    const visits = (await store.coverage(siteId)).some((c) => c.dataset === 'web_analytics' && c.lastDate);
+    const hasData = visits || (await store.queryWebVitals(siteId, { start: '2000-01-01', end: today }, 1)).length > 0;
+    if (!hasData) {
+      for (const key of cursors) {
+        await store.deleteMeta(key);
+        delete meta[key];
+      }
+    }
+  }
+  // Last, so an interrupted pass checks again.
+  await store.setMeta(sourceKey, source);
+}
+
 async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget: Budget): Promise<Unit[]> {
   const { config, clients, store } = ctx;
   const meta = await loadSyncMeta(store);
@@ -1241,6 +1272,7 @@ async function planUnits(ctx: SyncContext, today: IsoDate, nowMs: number, budget
       if (site.webAnalyticsSiteTag && rumAccountId) {
         const accountId = rumAccountId;
         const tag = site.webAnalyticsSiteTag;
+        await restartWebAnalyticsOnNewSource(store, site.id, `${accountId}/${tag}`, today, meta);
         cloudflareDays({
           task: 'cloudflare.web_analytics',
           lookbackDays: CF_RUM_LOOKBACK_DAYS,
