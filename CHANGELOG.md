@@ -585,6 +585,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- The Apple Ads search term report is requested the way Apple documents it: in the ad account's
+  reporting time zone (`ORTZ`; Apple excludes UTC for this report), with a valid sort order and the
+  campaign ID as text. If Apple refused the old request, that also kept the impression share from being read. Days of
+  search terms in `app_ads` are now days of that time zone; impression share stays in UTC. Nothing
+  to do by hand.
 - Correcting a site's `webAnalyticsSiteTag` or `cloudflareAccountId` brings its Web Analytics history
   in: when the site has no Web Analytics data yet, the next sync goes back 90 days again. Before,
   the days synced empty with the wrong setting stayed empty. Sites with a site tag but no data are

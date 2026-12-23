@@ -1614,7 +1614,7 @@ export async function appAds(ctx: OpsContext, p: AppAdsParams) {
   const shareOnly = shares.filter((s) => !seen.has(s.term.toLowerCase())).map((s) => ({ term: s.term, ...shareOut(s) }));
   const st = parseJson<AppleAdsState>(await ctx.store.getMeta(syncKeys.appleAds(r.app.id)));
   const notes = [
-    "Apple Ads data covers only your own paid campaigns: search terms people typed when your ad showed (Apple withholds terms with few impressions), with impressions, taps, installs and spend in the ad account's currency. impressionShare is Apple's 10% bucket (low-high) of the searches in which your ad appeared, rank is your app's position by share (1 = highest), popularity is Apple's 1-5 search volume score. Organic App Store keyword rankings are offered by no official API: use an ASO tool for them.",
+    "Apple Ads data covers only your own paid campaigns: search terms people typed when your ad showed (Apple withholds terms with few impressions), with impressions, taps, installs and spend in the ad account's currency. Their days are in the ad account's reporting time zone; the days of impression share are UTC. impressionShare is Apple's 10% bucket (low-high) of the searches in which your ad appeared, rank is your app's position by share (1 = highest), popularity is Apple's 1-5 search volume score. Organic App Store keyword rankings are offered by no official API: use an ASO tool for them.",
   ];
   if (st?.problem) notes.push(`The last Apple Ads read was refused (${st.problem}); see setup_status (probe.apple_ads).`);
   else if (!st?.checkedOn)

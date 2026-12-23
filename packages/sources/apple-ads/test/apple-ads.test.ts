@@ -167,8 +167,9 @@ describe('apple ads', () => {
       },
     ]);
     const report = seen.find((x) => x.url.endsWith('/searchterms/query'))!;
-    expect(report.body.timeRange).toEqual({ start: '2026-11-08', end: '2026-11-09', timeZone: 'UTC', granularity: 'DAILY' });
-    expect(report.body.filters).toEqual([{ field: 'campaignId', operator: 'EQUALS', value: 555 }]);
+    expect(report.body.timeRange).toEqual({ start: '2026-11-08', end: '2026-11-09', timeZone: 'ORTZ', granularity: 'DAILY' });
+    expect(report.body.sorting).toEqual([{ field: 'impressions', order: 'DESC' }]);
+    expect(report.body.filters).toEqual([{ field: 'campaignId', operator: 'EQUALS', value: '555' }]);
 
     expect(await ads.impressionShare('123456789', '6400000000', { start: '2026-11-09', end: '2026-11-09' })).toEqual([
       { date: '2026-11-09', territory: 'US', term: 'alarm app', lowShare: 0.3, highShare: 0.4, rank: 2, popularity: 4 },

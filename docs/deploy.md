@@ -841,7 +841,8 @@ one of your sites (referrals from it are marked as your own).
    `APPLE_ADS_KEY_ID` from the credentials shown there, and `APPLE_ADS_PRIVATE_KEY` to the contents of
    `private-key.pem`. Once a day the sync reads the search terms of the campaigns that promote each
    app (90 days the first time) and the app's impression share and search popularity per term and
-   storefront (30 days the first time), through the Apple Ads Platform API. **Verify:**
+   storefront (30 days the first time), through the Apple Ads Platform API. Days of search terms are in
+   the ad account's reporting time zone, days of impression share in UTC. **Verify:**
    `setup_status` → `config.apple_ads` and `probe.apple_ads` are `ok` (a warning if the role could
    change campaigns).
 
