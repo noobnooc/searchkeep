@@ -555,6 +555,27 @@ read your Access application and policies. Without them it stays in `oauth_disab
 
 Set secret `CLOUDFLARE_ACCOUNT_ID` to the account ID and secret `CLOUDFLARE_API_TOKEN` to the token.
 
+**Sites in several Cloudflare accounts** (for example a company account and your own): one token
+can read them all, because a token made under **My Profile** belongs to you and reaches every
+account you are a member of (an Administrator or Super Administrator role in the other account is
+enough).
+
+1. Make the token as above, with one more permission: **Account** → **Account Settings** → **Read**
+   (Searchkeep lists the accounts and their Web Analytics sites with it, so the dashboard can offer
+   them).
+2. **Account Resources:** Include → **All accounts**, or Include → each account, one row per account.
+   **Zone Resources:** Include → **All zones from an account**, one row per account (or the
+   specific zones).
+3. Keep `CLOUDFLARE_ACCOUNT_ID` set to the account that runs the Worker: the Access check reads
+   that account.
+4. For a site whose Web Analytics lives in another account, set the site's `cloudflareAccountId`
+   to that account's ID (step 11; the dashboard's site form fills it in when you pick the site tag
+   or use **Auto-fill**). Zone data needs nothing extra: the zone ID alone finds the zone in any
+   account the token reads.
+
+An **account-owned** token (made under **Manage Account** → **Account API Tokens**) reads only its
+own account, so it cannot cover sites in another account.
+
 **Verify:**
 
 ```sh
@@ -606,6 +627,7 @@ Read**.
 | `bingSiteUrl`         | The site URL exactly as registered in Bing Webmaster Tools, usually with a trailing slash.                                                                                                            |
 | `cloudflareZoneId`    | The site's Cloudflare zone ID (for AI crawler data).                                                                                                                                                  |
 | `webAnalyticsSiteTag` | The Cloudflare Web Analytics site tag (for AI referral visits and Web Vitals; also needs `CLOUDFLARE_ACCOUNT_ID`).                                                                                    |
+| `cloudflareAccountId` | Optional. The Cloudflare account that owns the Web Analytics site, when it is not `CLOUDFLARE_ACCOUNT_ID` (see [sites in several accounts](#10-cloudflare-account-id-and-api-token)).                 |
 | `brandRegex`          | Optional. Overrides `BRAND_REGEX` for this site.                                                                                                                                                      |
 
 Leave out a source's field if you do not use that source for a site.

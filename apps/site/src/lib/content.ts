@@ -963,6 +963,12 @@ export const SITE_FIELDS: { name: string; required: boolean; description: string
     required: false,
     description: 'Cloudflare Web Analytics site tag (not the snippet token). Enables AI referral visits and Web Vitals.',
   },
+  {
+    name: 'cloudflareAccountId',
+    required: false,
+    description:
+      'Cloudflare account that owns the Web Analytics site, when it is not `CLOUDFLARE_ACCOUNT_ID`. The API token must be a user token that can read that account.',
+  },
   { name: 'brandRegex', required: false, description: 'Brand regex for this site; overrides `BRAND_REGEX`.' },
 ];
 

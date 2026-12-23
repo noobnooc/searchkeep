@@ -1,4 +1,4 @@
-import { findSite, SearchkeepError, segmentsEnabled } from '../config.js';
+import { findSite, SearchkeepError, segmentsEnabled, webAnalyticsAccountId } from '../config.js';
 import { safeMessage } from '../errors.js';
 import { SourceError } from '../http.js';
 
@@ -26,7 +26,7 @@ function sourcesOf(ctx: OpsContext, site: SiteConfig) {
     bing: Boolean(site.bingSiteUrl && ctx.clients.bing),
     aiCrawlers: Boolean(site.cloudflareZoneId && ctx.clients.cloudflare),
     searchCrawlers: Boolean(site.cloudflareZoneId && ctx.clients.cloudflare),
-    webAnalytics: Boolean(site.webAnalyticsSiteTag && ctx.clients.cloudflare && ctx.config.cloudflare.accountId),
+    webAnalytics: Boolean(site.webAnalyticsSiteTag && ctx.clients.cloudflare && webAnalyticsAccountId(site, ctx.config)),
     indexCoverage: Boolean(site.gscProperty && ctx.clients.gsc && ctx.clients.sitemaps && ctx.config.gsc.inspectionsPerDay > 0),
     /** Query and page rows per country and device are synced (GSC_SEGMENT_SITES). */
     segments: Boolean(site.gscProperty && ctx.clients.gsc && segmentsEnabled(ctx.config, site.id)),
@@ -644,21 +644,62 @@ async function discover<T>(enabled: boolean, reason: string, fn: () => Promise<T
 }
 
 /**
+ * Runs `fn` for every account and tags each item with its account. Succeeds when at least one
+ * account answered; fails with the first error otherwise.
+ */
+async function perAccount<T>(
+  accounts: Array<{ id: string; name: string | null }>,
+  fn: (accountId: string) => Promise<T[]>,
+): Promise<Array<T & { accountId: string; accountName: string | null }>> {
+  const results = await Promise.allSettled(accounts.map((a) => fn(a.id)));
+  const out: Array<T & { accountId: string; accountName: string | null }> = [];
+  let firstError: unknown = null;
+  results.forEach((r, i) => {
+    const a = accounts[i]!;
+    if (r.status === 'fulfilled') for (const item of r.value) out.push({ ...item, accountId: a.id, accountName: a.name });
+    else firstError ??= r.reason;
+  });
+  if (firstError && results.every((r) => r.status === 'rejected')) throw firstError;
+  return out;
+}
+
+/**
  * Lists what the configured credentials can see, so the dashboard can offer
  * choices instead of asking for identifiers. Every part degrades gracefully.
+ * Cloudflare zones and Web Analytics sites come from every account the API token
+ * can read (a user token can cover several), CLOUDFLARE_ACCOUNT_ID first.
  */
 export async function discoverSources(ctx: OpsContext) {
   const { gsc, bing, cloudflare } = ctx.clients;
   const accountId = ctx.config.cloudflare.accountId;
+  const accounts = await cloudflareAccounts(cloudflare, accountId);
+  const cfReason = 'CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set.';
   const [gscProperties, bingSites, zones, webAnalytics] = await Promise.all([
     discover(Boolean(gsc), 'Search Console credentials (GSC_CLIENT_EMAIL, GSC_PRIVATE_KEY) are not set.', () => gsc!.listProperties()),
     discover(Boolean(bing), 'BING_API_KEY is not set.', () => bing!.getUserSites()),
-    discover(Boolean(cloudflare?.listZones && accountId), 'CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set.', () =>
-      cloudflare!.listZones!(accountId!),
-    ),
-    discover(Boolean(cloudflare?.listWebAnalyticsSites && accountId), 'CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set.', () =>
-      cloudflare!.listWebAnalyticsSites!(accountId!),
+    discover(Boolean(cloudflare?.listZones && accounts.length), cfReason, () => perAccount(accounts, (id) => cloudflare!.listZones!(id))),
+    discover(Boolean(cloudflare?.listWebAnalyticsSites && accounts.length), cfReason, () =>
+      perAccount(accounts, (id) => cloudflare!.listWebAnalyticsSites!(id)),
     ),
   ]);
-  return { gscProperties, bingSites, zones, webAnalytics };
+  return { gscProperties, bingSites, zones, webAnalytics, cloudflareAccountId: accountId };
+}
+
+/** CLOUDFLARE_ACCOUNT_ID first, then the other accounts the token can read (if it may list them). */
+async function cloudflareAccounts(
+  cloudflare: SourceClients['cloudflare'],
+  accountId: string | null,
+): Promise<Array<{ id: string; name: string | null }>> {
+  const out: Array<{ id: string; name: string | null }> = accountId ? [{ id: accountId, name: null }] : [];
+  if (!cloudflare?.listAccounts) return out;
+  try {
+    for (const a of await cloudflare.listAccounts()) {
+      const known = out.find((o) => o.id === a.id);
+      if (known) known.name = a.name;
+      else out.push({ id: a.id, name: a.name });
+    }
+  } catch {
+    // An account-owned token cannot list accounts: fall back to CLOUDFLARE_ACCOUNT_ID.
+  }
+  return out;
 }

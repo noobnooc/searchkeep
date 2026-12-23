@@ -30,8 +30,18 @@
   let discovery = $state.raw<DiscoverResponse | null>(null);
   let discovering = $state(false);
 
-  type Form = { mode: 'create' | 'edit'; id: string; domain: string; gscProperty: string; bingSiteUrl: string; cloudflareZoneId: string; webAnalyticsSiteTag: string; brandRegex: string };
-  const empty = (): Form => ({ mode: 'create', id: '', domain: '', gscProperty: '', bingSiteUrl: '', cloudflareZoneId: '', webAnalyticsSiteTag: '', brandRegex: '' });
+  type Form = {
+    mode: 'create' | 'edit';
+    id: string;
+    domain: string;
+    gscProperty: string;
+    bingSiteUrl: string;
+    cloudflareZoneId: string;
+    webAnalyticsSiteTag: string;
+    cloudflareAccountId: string;
+    brandRegex: string;
+  };
+  const empty = (): Form => ({ mode: 'create', id: '', domain: '', gscProperty: '', bingSiteUrl: '', cloudflareZoneId: '', webAnalyticsSiteTag: '', cloudflareAccountId: '', brandRegex: '' });
   let form = $state<Form | null>(null);
   let saving = $state(false);
   let error = $state.raw<unknown>(null);
@@ -66,6 +76,7 @@
       bingSiteUrl: s.bingSiteUrl ?? '',
       cloudflareZoneId: s.cloudflareZoneId ?? '',
       webAnalyticsSiteTag: s.webAnalyticsSiteTag ?? '',
+      cloudflareAccountId: s.cloudflareAccountId ?? '',
       brandRegex: s.brandRegex ?? '',
     };
     error = null;
@@ -114,11 +125,26 @@
       const hit = discovery.webAnalytics.items.find((w) => w.host && bare(w.host) === d) ?? discovery.webAnalytics.items.find((w) => w.host && bare(w.host) === apex);
       if (hit) {
         form.webAnalyticsSiteTag = hit.siteTag;
+        syncRumAccount();
         filled++;
       }
     }
     notice = filled ? `Filled ${filled} field${filled === 1 ? '' : 's'} from your connected accounts. Check them before saving.` : 'Nothing matched this domain in your connected accounts.';
   }
+
+  /**
+   * Sets the account of the Web Analytics site from discovery: empty for the account in
+   * CLOUDFLARE_ACCOUNT_ID, its ID for any other account. Leaves a tag discovery does not know alone.
+   */
+  function syncRumAccount() {
+    if (!form || !discovery?.webAnalytics.ok) return;
+    const tag = form.webAnalyticsSiteTag.trim();
+    const hit = discovery.webAnalytics.items.find((w) => w.siteTag === tag);
+    if (!hit) return;
+    form.cloudflareAccountId = hit.accountId === discovery.cloudflareAccountId ? '' : hit.accountId;
+  }
+
+  const accountLabel = (name: string | null, id: string) => (name ? `${name} (${id.slice(0, 8)}…)` : id);
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -128,7 +154,7 @@
     try {
       const body: Record<string, string> = { mode: form.mode, domain: form.domain };
       if (form.mode === 'edit') body.id = form.id;
-      for (const k of ['gscProperty', 'bingSiteUrl', 'cloudflareZoneId', 'webAnalyticsSiteTag', 'brandRegex'] as const) {
+      for (const k of ['gscProperty', 'bingSiteUrl', 'cloudflareZoneId', 'webAnalyticsSiteTag', 'cloudflareAccountId', 'brandRegex'] as const) {
         if (form[k].trim()) body[k] = form[k].trim();
       }
       const res = await request<{ site: SiteConfig; created: boolean }>('/api/site-configs', {
@@ -206,7 +232,7 @@
         <label for="sf-zone">Cloudflare zone (AI crawlers)</label>
         <input id="sf-zone" class="input mono" list="sf-zone-list" placeholder="Zone ID" bind:value={f.cloudflareZoneId} autocomplete="off" spellcheck="false" />
         <datalist id="sf-zone-list">
-          {#if discovery?.zones.ok}{#each discovery.zones.items as z (z.id)}<option value={z.id}>{z.name}</option>{/each}{/if}
+          {#if discovery?.zones.ok}{#each discovery.zones.items as z (z.id)}<option value={z.id}>{z.accountId === discovery.cloudflareAccountId ? z.name : `${z.name} · ${accountLabel(z.accountName, z.accountId)}`}</option>{/each}{/if}
         </datalist>
         <p class="hint">
           {#if discovery && !discovery.zones.ok}To pick from a list, add <b>Zone: Read</b> to the API token.{/if}
@@ -215,12 +241,20 @@
       </div>
       <div class="row">
         <label for="sf-rum">Web Analytics site tag</label>
-        <input id="sf-rum" class="input mono" list="sf-rum-list" placeholder="Site tag" bind:value={f.webAnalyticsSiteTag} autocomplete="off" spellcheck="false" />
+        <input id="sf-rum" class="input mono" list="sf-rum-list" placeholder="Site tag" bind:value={f.webAnalyticsSiteTag} onchange={syncRumAccount} autocomplete="off" spellcheck="false" />
         <datalist id="sf-rum-list">
-          {#if discovery?.webAnalytics.ok}{#each discovery.webAnalytics.items as w (w.siteTag)}<option value={w.siteTag}>{w.host ?? 'Web Analytics site'}</option>{/each}{/if}
+          {#if discovery?.webAnalytics.ok}{#each discovery.webAnalytics.items as w (w.siteTag)}<option value={w.siteTag}>{w.accountId === discovery.cloudflareAccountId ? (w.host ?? 'Web Analytics site') : `${w.host ?? 'Web Analytics site'} · ${accountLabel(w.accountName, w.accountId)}`}</option>{/each}{/if}
         </datalist>
         <p class="hint">{#if discovery && !discovery.webAnalytics.ok}To pick from a list, add <b>Account Settings: Read</b> to the API token.{/if}
           For AI referral visits and Web Vitals.</p>
+      </div>
+      <div class="row">
+        <label for="sf-account">Web Analytics account</label>
+        <input id="sf-account" class="input mono" list="sf-account-list" placeholder="Same as CLOUDFLARE_ACCOUNT_ID" bind:value={f.cloudflareAccountId} autocomplete="off" spellcheck="false" />
+        <datalist id="sf-account-list">
+          {#if discovery?.webAnalytics.ok}{#each [...new Map(discovery.webAnalytics.items.map((w) => [w.accountId, w.accountName])).entries()] as [id, name] (id)}<option value={id}>{name ?? id}</option>{/each}{/if}
+        </datalist>
+        <p class="hint">Only when the Web Analytics site is in another Cloudflare account. The API token must be able to read that account.</p>
       </div>
       <div class="row">
         <label for="sf-brand">Brand regex</label>

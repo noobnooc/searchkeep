@@ -156,6 +156,14 @@ export function siteIdFromDomain(domain: string): string {
 }
 
 /**
+ * The Cloudflare account to read a site's Web Analytics from: the site's own `cloudflareAccountId`,
+ * else CLOUDFLARE_ACCOUNT_ID. Null when neither is set.
+ */
+export function webAnalyticsAccountId(site: SiteConfig, config: Pick<SearchkeepConfig, 'cloudflare'>): string | null {
+  return site.cloudflareAccountId ?? config.cloudflare.accountId;
+}
+
+/**
  * Validates one site definition (from the SITES secret or the dashboard).
  * Returns the normalized site or a human-readable error.
  */
@@ -192,6 +200,12 @@ export function validateSite(input: unknown, label = 'site'): { site: SiteConfig
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(tag))
       return { error: `${label}.webAnalyticsSiteTag must be the Web Analytics site tag (32 characters).` };
     site.webAnalyticsSiteTag = tag;
+  }
+  const account = opt('cloudflareAccountId');
+  if (account) {
+    if (!/^[a-f0-9]{32}$/i.test(account))
+      return { error: `${label}.cloudflareAccountId must be the Cloudflare account ID (32 hexadecimal characters).` };
+    site.cloudflareAccountId = account.toLowerCase();
   }
   const brand = opt('brandRegex');
   if (brand) {

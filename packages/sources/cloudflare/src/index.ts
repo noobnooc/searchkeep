@@ -283,6 +283,11 @@ export function createCloudflareClient(opts: CloudflareClientOptions): Cloudflar
       return { active: false, message: lastMessage };
     },
 
+    async listAccounts() {
+      const accounts = await restAll<{ id: string; name: string }>('/accounts');
+      return accounts.map((a) => ({ id: a.id, name: a.name }));
+    },
+
     async listZones(accountId) {
       const zones = await restAll<{ id: string; name: string; status?: string }>(`/zones?account.id=${encodeURIComponent(accountId)}`);
       return zones.filter((z) => z.status !== 'deleted').map((z) => ({ id: z.id, name: z.name }));

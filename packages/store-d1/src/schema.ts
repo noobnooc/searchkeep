@@ -307,6 +307,7 @@ export const siteConfigs = sqliteTable('site_configs', {
   bingSiteUrl: text('bing_site_url'),
   cloudflareZoneId: text('cloudflare_zone_id'),
   webAnalyticsSiteTag: text('web_analytics_site_tag'),
+  cloudflareAccountId: text('cloudflare_account_id'),
   brandRegex: text('brand_regex'),
   createdAt: text('created_at').notNull().default(now),
   updatedAt: text('updated_at').notNull().default(now),

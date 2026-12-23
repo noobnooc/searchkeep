@@ -147,6 +147,8 @@ export interface CloudflareAnalyticsClient {
   webVitals(accountId: string, siteTag: string, range: DateRange): Promise<RangeResult<CloudflareVitalsRow>>;
   /** Verifies the API token; returns its status. */
   verifyToken(): Promise<{ active: boolean; message?: string }>;
+  /** Accounts the API token can read. Used to find sites spread over several accounts. */
+  listAccounts?(): Promise<Array<{ id: string; name: string }>>;
   /** Zones in the account (needs Zone: Read). Used to suggest settings in the dashboard. */
   listZones?(accountId: string): Promise<Array<{ id: string; name: string }>>;
   /** Web Analytics sites in the account (needs Account Settings: Read). */

@@ -122,6 +122,23 @@ describe('cloudflare', () => {
     expect(await cf.listWebAnalyticsSites!('acct')).toEqual([{ siteTag: 'abc', host: 'acme.com' }]);
   });
 
+  it('lists the accounts the token can read', async () => {
+    const urls: string[] = [];
+    const cf = createCloudflareClient({
+      apiToken: 't',
+      fetch: (async (url: string) => {
+        urls.push(url);
+        return Response.json({
+          success: true,
+          result: [{ id: 'a1', name: 'Company', settings: {} }],
+          result_info: { page: 1, total_pages: 1 },
+        });
+      }) as unknown as typeof fetch,
+    });
+    expect(await cf.listAccounts!()).toEqual([{ id: 'a1', name: 'Company' }]);
+    expect(urls[0]).toContain('/client/v4/accounts?page=1');
+  });
+
   it('surfaces GraphQL errors', async () => {
     const cf = createCloudflareClient({
       apiToken: 't',

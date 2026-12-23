@@ -1,0 +1,1 @@
+ALTER TABLE `site_configs` ADD `cloudflare_account_id` text;
