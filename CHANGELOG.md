@@ -585,6 +585,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- Correcting a site's `webAnalyticsSiteTag` or `cloudflareAccountId` brings its Web Analytics history
+  in: when the site has no Web Analytics data yet, the next sync goes back 90 days again. Before,
+  the days synced empty with the wrong setting stayed empty. Sites with a site tag but no data are
+  pulled once more after this update. Data already stored is kept as it is, so a site that has
+  collected new days since it was corrected keeps its gap. Nothing to do by hand.
 - A passing Cloudflare API problem (network error, time-out, HTTP 429 or 5xx) during the cron's
   Access check no longer switches the sync off until the dashboard is opened again. The pass is
   skipped and the ready flag kept; only an answer from the API (application missing, Managed OAuth
