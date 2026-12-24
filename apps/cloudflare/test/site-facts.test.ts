@@ -3,10 +3,10 @@
  * read-only flag and parameters, the secrets table and the JSON API routes. These tests fail when
  * any of them drifts from the source of truth (packages/mcp, the configuration reference in
  * docs/deploy.md and the Worker's routes in src/index.ts). They compare names, flags and listed
- * values only, never wording. The README's route list is checked against the Worker's routes the
- * same way.
+ * values only, never wording. The README's route list, tool table and repository map are checked
+ * against the code the same way.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { evaluateReadiness, loadConfig, type Store } from '@searchkeep/core';
 import { handleMcpRequest, TOOL_NAMES } from '@searchkeep/mcp';
@@ -97,6 +97,23 @@ function readmeRoutePaths(): string[] {
   return [...paths];
 }
 
+/** A section of the README, from its heading to the next one of the same level. */
+function readmeSection(heading: string): string {
+  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+  const start = readme.indexOf(`\n## ${heading}\n`);
+  if (start < 0) throw new Error(`README section "${heading}" not found`);
+  const end = readme.indexOf('\n## ', start + 1);
+  return readme.slice(start, end < 0 ? undefined : end);
+}
+
+/** Tool names in the README's first MCP tool table. A blank line ends the table, as on GitHub. */
+function readmeTools(): string[] {
+  const lines = readmeSection('MCP tools').split('\n');
+  const table = lines.slice(lines.findIndex((l) => l.startsWith('|')));
+  const end = table.findIndex((l) => !l.startsWith('|'));
+  return table.slice(0, end < 0 ? undefined : end).flatMap((l) => /^\| `([a-z_]+)`/.exec(l)?.[1] ?? []);
+}
+
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 
 describe('website facts', () => {
@@ -166,5 +183,17 @@ describe('README facts', () => {
     const readme = readmeRoutePaths();
     expect(readme.length).toBeGreaterThan(30);
     expect(sorted(readme)).toEqual(sorted(worker));
+  });
+
+  it('lists exactly the MCP tools the server has, in one table', () => {
+    expect(sorted(readmeTools())).toEqual(sorted(TOOL_NAMES));
+  });
+
+  it('lists every source package in the repository map', () => {
+    const packages = readdirSync(new URL('../../../packages/sources/', import.meta.url), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
+    const listed = [...readmeSection('Repository map').matchAll(/^ {2}sources\/([a-z-]+)\/ /gm)].map((m) => m[1]!);
+    expect(sorted(listed)).toEqual(sorted(packages));
   });
 });

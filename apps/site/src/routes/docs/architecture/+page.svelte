@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { READ_ONLY_TOOLS, TOOLS } from '#lib/content.ts';
   import ArchitectureDiagram from '#lib/components/visuals/ArchitectureDiagram.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
 
@@ -147,9 +148,14 @@
   <li><strong>Drizzle behind a Store interface</strong>, so databases are swappable.</li>
   <li><strong>Fork + Workers Builds</strong> for deploys and upgrades, instead of a deploy button.</li>
   <li>
-    <strong>Discrete MCP tools rather than Code Mode.</strong> About a dozen tools fit comfortably in context; each can be
-    annotated read-only or write so clients can auto-approve reads and confirm the one write; and it needs no sandbox.
+    <strong>Discrete MCP tools rather than Code Mode.</strong> The {TOOLS.length} tools are shaped by task and fit in context; each is
+    annotated read-only or write, so clients can auto-approve the {READ_ONLY_TOOLS.length} reads and confirm the
+    {TOOLS.length - READ_ONLY_TOOLS.length} writes; and it needs no sandbox.
     Tools aggregate on the server and cap their output, which keeps responses small.
   </li>
-  <li><strong>Agent maintenance only through GitHub issues and pull requests</strong>, with humans merging and tagging releases.</li>
+  <li>
+    <strong>Autonomous agent maintenance through GitHub issues and pull requests.</strong> Agents merge their own and
+    Dependabot pull requests once CI passes; dangerous operations, such as migrations, authentication and releases, wait
+    for a human.
+  </li>
 </ul>

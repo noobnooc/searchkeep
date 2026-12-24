@@ -585,6 +585,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- The README shows all MCP tools in one table again (the last three were cut off by a blank line), and
+  its repository map lists the Apple Ads package. The website's Architecture, Security, Data sources
+  and FAQ pages and `llms-full.txt` match the code again: the number of tools and write actions, who
+  merges, the four steps of the GEO funnel, and the app data sources, Apple Ads included.
 - The Apple Ads search term report is requested the way Apple documents it: in the ad account's
   reporting time zone (`ORTZ`; Apple excludes UTC for this report), with a valid sort order and the
   campaign ID as text. If Apple refused the old request, that also kept the impression share from being read. Days of

@@ -4,7 +4,7 @@
 
 <h2 id="overview">Overview</h2>
 <p>
-  Searchkeep reads three first-party sources for sites, and two for apps, through their official APIs. Each is optional and configured per site in
+  Searchkeep reads three first-party sources for sites, and two for apps plus the optional Apple Ads, through their official APIs. Each is optional and configured per site in
   <a href="/docs/configuration#sites"><code>SITES</code></a>. AI citations, which have no API yet, are imported from a
   CSV export.
 </p>
@@ -49,6 +49,12 @@
         <td>Google Play Console</td>
         <td>Service account (read-only), invited in the Play Console</td>
         <td>Store performance with search terms, installs, ratings and reviews (bulk reports); crash and ANR rates</td>
+        <td>Daily</td>
+      </tr>
+      <tr>
+        <td>Apple Ads (optional)</td>
+        <td>API user with the API Account Read Only role</td>
+        <td>Search terms of your own campaigns, impression share and search popularity</td>
         <td>Daily</td>
       </tr>
     </tbody>
@@ -336,6 +342,15 @@
   permission, the monthly earnings files give revenue (net proceeds, sales and purchases per day and buyer country, in your
   payout currency; order numbers and postcodes are never stored) and the subscription statistics give new, canceled and
   active subscriptions per product and country. Data arrives 3-7 days late; earnings early in the following month.
+</p>
+<h3 id="apple-ads">Apple Ads (optional)</h3>
+<p>
+  If you advertise an app on the App Store, the four <code>APPLE_ADS_*</code> credentials of an API user with the
+  <strong>API Account Read Only</strong> role add the search terms people typed when your ad showed, with impressions,
+  taps, installs and spend, and your app’s impression share and search popularity per term and storefront
+  (<code>app_ads</code>). It is read once a day; the first read goes back 90 days for search terms and 30 days for
+  impression share. Days of search terms are in the ad account’s reporting time zone, days of impression share in UTC.
+  Apple withholds terms with few impressions.
 </p>
 <h3 id="app-store-public">App Store public feeds (opt-in)</h3>
 <p>
