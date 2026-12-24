@@ -252,10 +252,10 @@ export function createAppleAdsClient(opts: AppleAdsClientOptions): AppleAdsClien
         '/reports/apps/searchterms/query',
         accountId,
         {
-          // Search term reports take UTC.
-          timeRange: { start: range.start, end: range.end, timeZone: 'UTC', ...(single ? {} : { granularity: 'DAILY' }) },
-          filters: [{ field: 'campaignId', operator: 'EQUALS', value: Number(campaignId) }],
-          sorting: [{ field: 'impressions', sortOrder: 'DESCENDING' }],
+          // Search term reports take only ORTZ, the ad account's reporting time zone (Apple's docs exclude UTC).
+          timeRange: { start: range.start, end: range.end, timeZone: 'ORTZ', ...(single ? {} : { granularity: 'DAILY' }) },
+          filters: [{ field: 'campaignId', operator: 'EQUALS', value: campaignId }],
+          sorting: [{ field: 'impressions', order: 'DESC' }],
         },
         5000,
         (res) => (res as { result?: { rows?: Row[] } })?.result?.rows ?? [],
