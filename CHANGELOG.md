@@ -587,6 +587,9 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- The Worker accepts changes under `/api/` only from the dashboard itself and from tools outside a
+  browser, not from pages of other origins. CSV exports escape every text cell that a spreadsheet
+  could read as a formula.
 - Opening the dashboard or calling MCP while Cloudflare's API is down no longer stops the scheduled
   sync. The failed Access check cleared the ready flag, and syncing stayed off until someone opened
   the dashboard again. The request itself is still refused, now with a message that says to try again;

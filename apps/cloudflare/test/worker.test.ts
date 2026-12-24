@@ -299,6 +299,33 @@ describe('a dashboard request while the Access API is down', () => {
   });
 });
 
+describe('changes from another site', () => {
+  it('are refused, while the dashboard and scripts may write', async () => {
+    const env = await makeEnv();
+    const auth = { 'cf-access-jwt-assertion': await jwt(), 'content-type': 'text/plain' };
+    let n = 0;
+    const post = async (headers: Record<string, string>) =>
+      (
+        await call(env, '/api/site-configs', {
+          method: 'POST',
+          headers: { ...auth, ...headers },
+          body: JSON.stringify({ id: `s${++n}`, domain: `s${n}.example` }),
+        })
+      ).status;
+    expect(await post({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' })).toBe(403);
+    expect(await post({ 'sec-fetch-site': 'same-site', origin: 'https://other.acme.com' })).toBe(403);
+    expect(await post({ origin: 'https://evil.example' })).toBe(403);
+    expect(await post({ origin: 'null' })).toBe(403);
+    expect(await post({ 'sec-fetch-site': 'same-origin', origin: 'https://sk.acme.com' })).toBe(200);
+    expect(await post({ origin: 'https://sk.acme.com' })).toBe(200);
+    expect(await post({})).toBe(200);
+    // Only the last three were stored.
+    expect((await new D1Store(env.DB).listSiteConfigs()).map((site) => site.id)).toEqual(['s5', 's6', 's7']);
+    // Reading is not affected: a link from another site opens the dashboard.
+    expect((await call(env, '/api/sites', { headers: { ...auth, 'sec-fetch-site': 'cross-site' } })).status).toBe(200);
+  });
+});
+
 describe('sites managed in the dashboard', () => {
   it('creates, lists, uses and deletes a site; secret sites are read-only', async () => {
     const env = await makeEnv();
