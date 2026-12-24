@@ -92,7 +92,7 @@ export async function inspectAccess(
       let policies: AccessPolicy[] = await Promise.all(
         attached.map((p) => (p.decision && p.include ? (p as AccessPolicy) : cf.getReusablePolicy(accountId, p.id))),
       );
-      if (attached.length === 0) policies = await cf.listAccessAppPolicies(accountId, app.id).catch(() => []);
+      if (attached.length === 0) policies = await cf.listAccessAppPolicies(accountId, app.id);
       value = {
         appFound: true,
         managedOAuthEnabled: managedOAuthEnabled(app),

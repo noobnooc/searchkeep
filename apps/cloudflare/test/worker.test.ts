@@ -253,6 +253,52 @@ describe('cron', () => {
   });
 });
 
+describe('a dashboard request while the Access API is down', () => {
+  const headers = async () => ({ 'cf-access-jwt-assertion': await jwt() });
+  /** Answers like `mockFetch`, except for URLs `down` matches: those get HTTP 503. */
+  const failFor = (down: (url: string) => boolean) => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (down(url)) return new Response('upstream error', { status: 503 });
+      if (url.includes('/access/apps?aud=')) return Response.json({ success: true, result: [accessApp] });
+      if (url.includes('/access/apps/app1')) return Response.json({ success: true, result: accessApp });
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    resetAccessCaches();
+  };
+
+  it('is locked, but the cron keeps syncing', async () => {
+    const env = await makeEnv();
+    const store = new D1Store(env.DB);
+    await call(env, '/api/status', { headers: await headers() });
+    expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    failFor((url) => url.includes('/access/apps'));
+    const res = await call(env, '/api/sites', { headers: await headers() });
+    expect(res.status).toBe(403);
+    expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    expect(((await res.json()) as { error: string }).error).toMatch(/could not check the Cloudflare Access setup/);
+    failFor(() => false);
+    expect(await scheduledSync(env)).toMatch(/^(ok|skipped|partial): \d/);
+    // A setup that was read and is wrong still switches the sync off.
+    accessApp.oauth_configuration = { enabled: false };
+    resetAccessCaches();
+    expect((await call(env, '/api/sites', { headers: await headers() })).status).toBe(403);
+    expect(await store.getMeta(READY_FLAG_KEY)).toBeNull();
+  });
+
+  it('does not take a failed policy listing for an app without policies', async () => {
+    const env = await makeEnv();
+    const store = new D1Store(env.DB);
+    await call(env, '/api/status', { headers: await headers() });
+    accessApp.policies = [];
+    failFor((url) => url.endsWith('/policies') || url.includes('/policies?'));
+    const status = (await (await call(env, '/api/status', { headers: await headers() })).json()) as { transient?: boolean; state: string };
+    expect(status).toMatchObject({ state: 'oauth_disabled', transient: true });
+    expect(await store.getMeta(READY_FLAG_KEY)).not.toBeNull();
+    expect(await scheduledSync(env)).toMatch(/^skipped: could not verify Access/);
+  });
+});
+
 describe('sites managed in the dashboard', () => {
   it('creates, lists, uses and deletes a site; secret sites are read-only', async () => {
     const env = await makeEnv();

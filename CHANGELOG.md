@@ -587,6 +587,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- Opening the dashboard or calling MCP while Cloudflare's API is down no longer stops the scheduled
+  sync. The failed Access check cleared the ready flag, and syncing stayed off until someone opened
+  the dashboard again. The request itself is still refused, now with a message that says to try again;
+  the cron checks Access on its own and still stops when that check fails for a whole day. A policy
+  list that could not be read is no longer taken for an app without policies.
 - Long date ranges show their newest days. The dashboard's daily charts and tables stopped at a row
   limit counted from the oldest day, so "All time" and long ranges silently ended too early: Search
   performance and AI referrals after 500 days, the overview trend after 800 days (previous period

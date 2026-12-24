@@ -18,6 +18,8 @@ export interface ReadinessReport {
   state: ReadinessState;
   checks: ReadinessCheck[];
   checkedAt: string;
+  /** True when the setup could not be checked right now (see `AccessInspection.transient`): locked, but nothing is known to be wrong. */
+  transient?: boolean;
 }
 
 /** Result of inspecting the access proxy's configuration through its API. */
@@ -113,7 +115,7 @@ export function evaluateReadiness(input: {
             (insp?.appFound === false ? 'Access application not found for ACCESS_AUD.' : 'Enable Managed OAuth on the Access application.'),
         }),
   });
-  if (!oauthOk) return { state: 'oauth_disabled', checks, checkedAt };
+  if (!oauthOk) return { state: 'oauth_disabled', checks, checkedAt, ...(insp?.transient ? { transient: true } : {}) };
 
   const broad = insp!.broadPolicyReasons;
   checks.push({

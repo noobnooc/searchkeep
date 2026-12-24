@@ -974,7 +974,9 @@ The Access configuration check is cached for up to five minutes; `GET /api/statu
 an authenticated session) re-checks immediately.
 
 The first authenticated request that sees `ready` (this `setup_status` call, or opening the
-dashboard) records a ready flag in D1. The cron syncs only while that flag is set.
+dashboard) records a ready flag in D1. The cron syncs only while that flag is set. When
+Cloudflare's API does not answer the check, requests are refused with a message to try again, but the
+flag stays: only an answer that shows a problem, or a check that fails for a whole day, clears it.
 
 **Verify:** `setup_status` reports `ready`, and each configured source (GSC, Bing, Cloudflare) shows
 no credential errors.
