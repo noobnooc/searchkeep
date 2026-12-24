@@ -23,14 +23,14 @@ Cf-Access-Jwt-Assertion: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
 
 <h2 id="model">Security model</h2>
 <p>
-  Searchkeep holds search data about your business and credentials for three APIs, so it is built to be safe without
+  Searchkeep holds search data about your business and credentials for the APIs it reads, so it is built to be safe without
   you having to get anything subtle right:
 </p>
 <ul>
   <li><strong>No application logins.</strong> Authentication is delegated entirely to Cloudflare Access. Searchkeep contains no password storage and no OAuth server code.</li>
   <li><strong>Defense in depth.</strong> Access blocks unauthenticated traffic at the edge, and the Worker independently verifies Access’s signed JWT on every request.</li>
   <li><strong>Fail closed.</strong> Until Access, Managed OAuth and a tight policy are all confirmed, no data is served and no sync runs.</li>
-  <li><strong>Least privilege.</strong> Every credential is read-only by default. The one write action is opt-in.</li>
+  <li><strong>Least privilege.</strong> Every credential is read-only by default. The two write actions, submitting a sitemap and replying to a review, are opt-in.</li>
   <li><strong>Nothing leaves your account.</strong> No telemetry, no vendor backend.</li>
 </ul>
 

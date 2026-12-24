@@ -208,6 +208,7 @@ packages/
   sources/app-store-connect/  App Store Connect adapter (analytics reports, reviews)
   sources/google-play/        Google Play adapter (Console bulk reports, Developer Reporting API)
   sources/app-store-public/   Opt-in plugin: Apple's public App Store feeds
+  sources/apple-ads/          Optional: Apple Ads Platform API adapter (search terms, read-only)
 docs/
   charter.md           Mission and principles (maintainers only)
   adr/                 Architecture decision records
@@ -248,10 +249,9 @@ AGENTS.md              Instructions for AI agents working on this repository
 | `app_breakdown`        | Per app version, device or OS version: installs, ratings, sessions, crashes and ANRs.                   |
 | `app_changes`          | What changed on the store page and when: versions, names, keywords, texts, tracks, before/after.        |
 | `app_revenue`          | App Store revenue per product: USD estimate, or exact per currency with Sales and Trends; refunds.      |
-
-| `app_framework_report` | An app's chosen App Store Framework Usage report (notifications, Focus, calls, ...), by any dimension. |
-| `app_ads` | Apple Ads search terms of your campaigns, with impression share and search popularity (optional). |
-| `reply_review` | Replies to an App Store or Google Play review, preview first. **Only with `ENABLE_WRITES=true`**. |
+| `app_framework_report` | An app's chosen App Store Framework Usage report (notifications, Focus, calls, ...), by any dimension.  |
+| `app_ads`              | Apple Ads search terms of your campaigns, with impression share and search popularity (optional).       |
+| `reply_review`         | Replies to an App Store or Google Play review, preview first. **Only with `ENABLE_WRITES=true`**.       |
 
 All tools are read-only except `submit_sitemap` and `reply_review`. Common parameters: `site`, `start` and `end`
 (`YYYY-MM-DD`), `days` (default 28), `source` (`gsc` or `bing`, default `gsc`), `searchType` (`web`,
