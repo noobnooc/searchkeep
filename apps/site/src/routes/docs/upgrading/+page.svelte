@@ -53,7 +53,10 @@ gh repo sync <you>/searchkeep --source noobnooc/searchkeep --branch main`;
     Whether Wrangler or the Worker applies them, both record them in the same <code>d1_migrations</code> table, so a
     migration never runs twice.
   </li>
-  <li>CI applies each new migration to a database created by the previous release before it can merge.</li>
+  <li>
+    Before a change can merge, CI applies its new migrations to a database built from the migrations already on
+    <code>main</code>, and rejects edits to migrations that were merged before.
+  </li>
   <li>Migration files require review by a maintainer.</li>
 </ul>
 

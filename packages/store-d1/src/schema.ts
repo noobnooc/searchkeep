@@ -1,8 +1,8 @@
 /**
  * D1 schema. Generate a migration after changing it:
  *   pnpm --filter @searchkeep/store-d1 run db:generate
- * Migrations are forward-only and must apply cleanly on the previous release's
- * database (CI checks this).
+ * Migrations are forward-only and must apply cleanly on a database with the
+ * migrations already on `main` (CI checks this).
  */
 import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
