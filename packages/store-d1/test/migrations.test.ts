@@ -1,28 +1,19 @@
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations } from '../src/migrate.js';
 import { MIGRATIONS } from '../src/migrations.generated.js';
 import { D1Store } from '../src/store.js';
+import { git, migrationsBase } from '../scripts/migrations-base.mjs';
 import { freshD1 } from './helpers.js';
 
-/** Migrations shipped in the latest release tag (empty before the first tag). */
-function previousReleaseMigrations(): Array<{ name: string; sql: string }> {
-  try {
-    const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { stdio: 'pipe' }).toString().trim();
-    const list = execFileSync('git', ['ls-tree', '--name-only', `${tag}`, 'migrations/'], { stdio: 'pipe' })
-      .toString()
-      .trim()
-      .split('\n');
-    return list
-      .filter((f) => f.endsWith('.sql'))
-      .sort()
-      .map((f) => ({
-        name: f.replace(/^migrations\//, ''),
-        sql: execFileSync('git', ['show', `${tag}:packages/store-d1/${f}`], { stdio: 'pipe' }).toString(),
-      }));
-  } catch {
-    return [];
-  }
+const base = migrationsBase();
+
+/** Migrations merged at the base commit, which users may already have applied. */
+function mergedMigrations(commit: string): Array<{ name: string; sql: string }> {
+  return git('ls-tree', '--name-only', commit, 'migrations/')
+    .split('\n')
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => ({ name: f.replace(/^migrations\//, ''), sql: git('show', `${commit}:./${f}`) }));
 }
 
 describe('migrations', () => {
@@ -32,16 +23,16 @@ describe('migrations', () => {
     expect(await applyMigrations(db)).toEqual([]);
   });
 
-  it('apply on top of the previous release with data in it', async () => {
+  it.skipIf(base === null)('apply on top of the merged migrations with data in the database', async () => {
     const db = await freshD1(false);
-    const previous = previousReleaseMigrations();
-    await applyMigrations(db, previous);
-    if (previous.length > 0) {
-      // Seed with the previous schema's store if it still matches; ignore failures from removed APIs.
-      await new D1Store(db).setMeta('seed', '1').catch(() => undefined);
-    }
-    await applyMigrations(db);
+    const merged = mergedMigrations(base!);
+    expect(merged.length).toBeGreaterThan(0);
+    await applyMigrations(db, merged);
+    await db.prepare("INSERT INTO meta (key, value) VALUES ('seed', '1')").run();
+    const mergedNames = new Set(merged.map((m) => m.name));
+    expect(await applyMigrations(db)).toEqual(MIGRATIONS.map((m) => m.name).filter((n) => !mergedNames.has(n)));
     const store = new D1Store(db);
+    expect(await store.getMeta('seed')).toBe('1');
     await store.syncSites([{ id: 'acme', domain: 'acme.com' }]);
     await store.writeSearchFacts('acme', 'gsc', [{ date: '2026-10-01', kind: 'total', clicks: 1, impressions: 2 }]);
     expect(await store.latestDate('acme', 'gsc')).toBe('2026-10-01');

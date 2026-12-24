@@ -49,20 +49,20 @@ platform. `pnpm lint` enforces this with dependency-cruiser.
 
 Run from the repository root unless noted.
 
-| Command                                                     | What                                                                                                      |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                              | Install all workspace dependencies                                                                        |
-| `pnpm build`                                                | Build the Worker (with the dashboard) and the website                                                     |
-| `pnpm typecheck`                                            | TypeScript type check across the workspace                                                                |
-| `pnpm lint`                                                 | dependency-cruiser boundary rules + prettier check                                                        |
-| `pnpm format`                                               | Apply prettier                                                                                            |
-| `pnpm test`                                                 | All tests, including the Store interface tests on local D1                                                |
-| `pnpm dev`                                                  | Build the dashboard and run the Worker locally in dev mode (`wrangler dev`, port 8787)                    |
-| `pnpm --filter @searchkeep/store-d1 run db:generate`        | Generate a migration from schema changes                                                                  |
-| `pnpm --filter @searchkeep/store-d1 run db:check`           | Check schema and migrations (no ungenerated changes; migrations apply on the previous release's database) |
-| `pnpm --filter @searchkeep/cloudflare run size`             | Worker bundle size check                                                                                  |
-| `pnpm run db:migrate:local` (in `apps/cloudflare`)          | Apply migrations to the local D1 database (the Worker also does it on its first request)                  |
-| `pnpm run build` / `pnpm run deploy` (in `apps/cloudflare`) | What Workers Builds runs; never run `deploy` yourself                                                     |
+| Command                                                     | What                                                                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                              | Install all workspace dependencies                                                                    |
+| `pnpm build`                                                | Build the Worker (with the dashboard) and the website                                                 |
+| `pnpm typecheck`                                            | TypeScript type check across the workspace                                                            |
+| `pnpm lint`                                                 | dependency-cruiser boundary rules + prettier check                                                    |
+| `pnpm format`                                               | Apply prettier                                                                                        |
+| `pnpm test`                                                 | All tests, including the Store interface tests on local D1                                            |
+| `pnpm dev`                                                  | Build the dashboard and run the Worker locally in dev mode (`wrangler dev`, port 8787)                |
+| `pnpm --filter @searchkeep/store-d1 run db:generate`        | Generate a migration from schema changes                                                              |
+| `pnpm --filter @searchkeep/store-d1 run db:check`           | Check schema and migrations (none missing, merged ones unedited, new ones apply on `main`'s database) |
+| `pnpm --filter @searchkeep/cloudflare run size`             | Worker bundle size check                                                                              |
+| `pnpm run db:migrate:local` (in `apps/cloudflare`)          | Apply migrations to the local D1 database (the Worker also does it on its first request)              |
+| `pnpm run build` / `pnpm run deploy` (in `apps/cloudflare`) | What Workers Builds runs; never run `deploy` yourself                                                 |
 
 ### Local development
 

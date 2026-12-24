@@ -585,6 +585,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- `db:check` detects schema changes without a migration again. drizzle-kit could not read the
+  temporary copy of the migrations but still exited with success, so the check always passed. The
+  checks that merged migrations are never edited, and that new ones apply on an existing database,
+  now compare with `main` instead of the latest release tag, which does not exist yet.
 - The README shows all MCP tools in one table again (the last three were cut off by a blank line), and
   its repository map lists the Apple Ads package. The website's Architecture, Security, Data sources
   and FAQ pages and `llms-full.txt` match the code again: the number of tools and write actions, who

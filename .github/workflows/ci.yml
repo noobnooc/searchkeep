@@ -17,8 +17,14 @@ jobs:
     name: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # What main was before this change: the base of a pull request's merge commit, or the
+      # previous commit on main. Migrations that exist there must not change.
+      MIGRATIONS_BASE: HEAD^1
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the commit itself and MIGRATIONS_BASE
 
       # Uses the pnpm version from the root package.json "packageManager" field.
       - uses: pnpm/action-setup@v6
@@ -43,8 +49,8 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Fails if the Drizzle schema has changes without a generated migration, or if the
-      # migrations do not apply on top of the previous release's database.
+      # Fails if the Drizzle schema has changes without a generated migration, if a merged
+      # migration was edited, or if the migrations do not apply on top of main's database.
       - name: Migration check
         run: pnpm --filter @searchkeep/store-d1 run db:check
 
