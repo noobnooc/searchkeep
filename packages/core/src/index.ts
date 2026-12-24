@@ -7,6 +7,7 @@ export * from './url.js';
 export * from './crawlers.js';
 export * from './brand.js';
 export { safeMessage } from './errors.js';
+export { decodeEntities } from './entities.js';
 export * from './auth/oidc.js';
 export * from './auth/identity.js';
 export * from './auth/readiness.js';

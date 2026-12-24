@@ -21,7 +21,7 @@
 
   const params = () => ({ site: ui.siteId, ...ui.rangeParams() });
   const byHost = resource<AiReferralsResponse>(() => (ui.siteId ? apiUrl('/api/ai-referrals', { ...params(), groupBy: 'refererHost', limit: 50 }) : null));
-  const byDate = resource<AiReferralsResponse>(() => (ui.siteId ? apiUrl('/api/ai-referrals', { ...params(), groupBy: 'date', limit: 500 }) : null));
+  const byDate = resource<AiReferralsResponse>(() => (ui.siteId ? apiUrl('/api/ai-referrals', { ...params(), groupBy: 'date' }) : null));
   const byPage = resource<AiReferralsResponse>(() => (ui.siteId ? apiUrl('/api/ai-referrals', { ...params(), groupBy: 'path', limit: 100 }) : null));
 
   const notConfigured = $derived(byHost.error?.code === 'not_configured');

@@ -163,6 +163,7 @@ describe('locked until ready', () => {
     // Hashed bundles are cached for good; an unknown path under /assets/ gets the page, which is not.
     const bundle = await call(env, '/assets/index-abc123.js', { headers });
     expect(bundle.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(bundle.headers.get('x-content-type-options')).toBe('nosniff');
     expect((await call(env, '/assets/gone.js', { headers })).headers.get('cache-control')).toBeNull();
     expect((await call(env, '/assets/index-abc123.js')).headers.get('cache-control')).toBe('no-store');
     expect(await new D1Store(env.DB).getMeta(READY_FLAG_KEY)).not.toBeNull();
@@ -172,6 +173,27 @@ describe('locked until ready', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     });
     expect(mcp.status).toBe(200);
+  });
+
+  it('refuses dates that are not dates and clamps limits', async () => {
+    const env = await makeEnv();
+    const headers = { 'cf-access-jwt-assertion': await jwt() };
+    for (const path of ['/api/web-vitals?end=soon', '/api/web-vitals?start=2026-13-01', '/api/web-vitals?days=x']) {
+      const res = await call(env, path, { headers });
+      expect([path, res.status]).toEqual([path, 400]);
+      expect(await res.json()).toMatchObject({ code: 'bad_request' });
+    }
+    expect((await call(env, '/api/web-vitals?days=-3&limit=-1', { headers })).status).toBe(200);
+    const store = new D1Store(env.DB);
+    for (let i = 0; i < 3; i++)
+      await store.startSyncRun({ startedAt: `2026-10-0${i + 1}T00:00:00Z`, trigger: 'cron', status: 'running', rowsWritten: 0 });
+    const runs = (await (await call(env, '/api/sync-runs?limit=-1', { headers })).json()) as { runs: unknown[] };
+    expect(runs.runs).toHaveLength(1);
+    const csv = 'URL,Citations\n/a,3\n';
+    const bad = await call(env, '/api/import/ai-citations?date=2026-1-1', { method: 'POST', headers, body: csv });
+    expect(bad.status).toBe(400);
+    const good = await call(env, '/api/import/ai-citations?date=2026-10-01', { method: 'POST', headers, body: csv });
+    expect(await good.json()).toMatchObject({ imported: 1 });
   });
 
   it('never honours dev mode off localhost', async () => {

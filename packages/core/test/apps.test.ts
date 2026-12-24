@@ -11,6 +11,7 @@ import {
   findApp,
   cellDate,
   playInstallsCollector,
+  playReviewsCollector,
   subscriptionMetricsCollector,
   frameworkCollector,
   ascReportsFor,
@@ -238,6 +239,27 @@ describe('Google Play installs files', () => {
     expect(await read([{ date: '2026-10-05', country: 'US', 'daily device installs': '3', 'daily device uninstalls': '0' }])).toEqual([
       ['US', 3, 0, 0],
     ]);
+  });
+});
+
+describe('Google Play review files', () => {
+  it('keeps a review whose link has a malformed id', async () => {
+    let ids: string[] = [];
+    const store = {
+      async writeAppReviews(_app: string, _store: string, rows: Array<{ id: string }>) {
+        ids = rows.map((r) => r.id);
+        return rows.length;
+      },
+    } as unknown as Store;
+    const c = playReviewsCollector();
+    for (const id of ['gp%3A1', '100%'])
+      c.add({
+        'star rating': '5',
+        'review submit date and time': '2026-10-01T10:00:00Z',
+        'review link': `https://play.google.com/console/reviews?reviewid=${id}`,
+      });
+    await c.write(store, 'app');
+    expect(ids).toEqual(['gp:1', '100%']);
   });
 });
 

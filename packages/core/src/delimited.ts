@@ -18,7 +18,7 @@ export interface DelimitedOptions {
 const normalizeHeader = (h: string) => h.replace(/^﻿/, '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** The separator of a file, from its header line: tab, then comma, then semicolon. */
-function detectDelimiter(header: string): string {
+export function detectDelimiter(header: string): string {
   return header.includes('\t') ? '\t' : header.includes(',') ? ',' : header.includes(';') ? ';' : '\t';
 }
 

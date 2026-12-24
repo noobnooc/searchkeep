@@ -2,13 +2,18 @@ import { Miniflare } from 'miniflare';
 import { afterAll } from 'vitest';
 import { applyMigrations } from '../src/migrate.js';
 
+/** Databases per Miniflare: starting one takes longer than a migration run, so tests share it. */
+const POOL = 16;
 const instances: Miniflare[] = [];
+let spare: Array<() => Promise<D1Database>> = [];
+
 afterAll(async () => {
-  await Promise.all(instances.map((m) => m.dispose()));
+  spare = [];
+  await Promise.all(instances.splice(0).map((m) => m.dispose()));
 });
 
-/** A fresh, empty local D1 database (Miniflare, in memory). */
-export async function freshD1(migrate = true): Promise<D1Database> {
+function startPool(): void {
+  const names = Array.from({ length: POOL }, (_, i) => `DB${i}`);
   const mf = new Miniflare({
     workers: [
       {
@@ -19,13 +24,19 @@ export async function freshD1(migrate = true): Promise<D1Database> {
             mainModule: 'index.js',
             modules: { 'index.js': { type: 'esm', contents: 'export default { fetch() { return new Response(null) } }' } },
           },
-          env: { DB: { type: 'd1', id: crypto.randomUUID() } },
+          env: Object.fromEntries(names.map((name) => [name, { type: 'd1' as const, id: crypto.randomUUID() }])),
         },
       },
     ],
   });
   instances.push(mf);
-  const db = (await mf.getD1Database('DB')) as unknown as D1Database;
+  spare = names.map((name) => async () => (await mf.getD1Database(name)) as unknown as D1Database);
+}
+
+/** A fresh, empty local D1 database (Miniflare, in memory). */
+export async function freshD1(migrate = true): Promise<D1Database> {
+  if (spare.length === 0) startPool();
+  const db = await spare.pop()!();
   if (migrate) await applyMigrations(db);
   return db;
 }

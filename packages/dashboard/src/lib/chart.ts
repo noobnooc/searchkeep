@@ -21,10 +21,11 @@ export function tickIndices(n: number, width: number, minGap = 84): number[] {
   const step = Math.max(1, Math.ceil((n - 1) / (maxLabels - 1)));
   const out: number[] = [];
   for (let i = 0; i < n; i += step) out.push(i);
-  // Keep the last label unless it would collide with the previous one.
+  // Keep the last label unless it would collide with the previous one. It is drawn to the left of its
+  // point, not centered on it, so it needs more room than the others.
   const last = out[out.length - 1]!;
   if (last !== n - 1) {
-    if (n - 1 - last >= step * 0.6) out.push(n - 1);
+    if (((n - 1 - last) * width) / (n - 1) >= minGap * 1.1) out.push(n - 1);
     else out[out.length - 1] = n - 1;
   }
   return out;

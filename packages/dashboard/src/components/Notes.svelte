@@ -8,7 +8,7 @@
     hide?: (note: string) => boolean;
   }
   let { notes, hide }: Props = $props();
-  const shown = $derived((notes ?? []).filter((n) => !hide?.(n)));
+  const shown = $derived([...new Set(notes ?? [])].filter((n) => !hide?.(n)));
 </script>
 
 {#if shown.length}

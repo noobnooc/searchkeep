@@ -18,10 +18,12 @@ import {
 import {
   ANONYMIZED_NOTE,
   clampLimit,
+  cutNote,
   metrics,
   pct,
   resolve,
   round,
+  seriesLimit,
   type AnalysisContext,
   type CommonParams,
   type Resolved,
@@ -85,16 +87,13 @@ const GENERATIVE_AI_NOTE = `Generative AI scope: only clicks and impressions fro
 const SEGMENT_NOTE =
   'Country/device rows of queries and pages are the opt-in segments (GSC_SEGMENT_SITES): the top 1,000 rows per day each, for the last 3 months.';
 
-/** Most rows a time series returns: one per day for the longest window (`days` up to 3660). */
-const MAX_SERIES_ROWS = 3660;
-
 export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformanceParams) {
   const r = await resolve(ctx, p, { limit: 50 });
   const dimensions = p.dimensions ?? [];
   // A series by date, week or month returns every period of the range unless a limit is given:
   // the default of 50 cut a 90-day series to its oldest 50 days.
   const timeOnly = dimensions.length > 0 && dimensions.every((d) => d === 'date' || d === 'week' || d === 'month');
-  const limit = timeOnly ? clampLimit(p.limit, Math.min(rangeLength(r.range), MAX_SERIES_ROWS), MAX_SERIES_ROWS) : r.limit;
+  const limit = timeOnly ? seriesLimit(p.limit, r.range) : r.limit;
   for (const d of dimensions) {
     if (!DIMENSIONS.includes(d)) throw new SearchkeepError('bad_request', `Unknown dimension "${d}". Use: ${DIMENSIONS.join(', ')}.`);
   }
@@ -185,8 +184,7 @@ export async function queryPerformance(ctx: AnalysisContext, p: QueryPerformance
   });
   const rows = fetched.slice(0, limit);
   const notes = [...r.notes, ...searchTypeNotes(r)];
-  if (fetched.length > limit)
-    notes.push(`Only the first ${limit} rows are returned (limit); more match. Narrow the filters or raise limit.`);
+  if (fetched.length > limit) notes.push(cutNote(limit));
   if (r.source === 'gsc' && hasQuery) notes.push(ANONYMIZED_NOTE);
   if (hasBreakdown && (hasQuery || hasPage)) notes.push(SEGMENT_NOTE);
   if (r.source === 'bing' && !hasQuery && !hasPage)

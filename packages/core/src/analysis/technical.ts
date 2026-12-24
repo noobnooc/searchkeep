@@ -1,7 +1,7 @@
 import { findSite } from '../config.js';
-import { addDays, toIsoDate } from '../dates.js';
+import { toIsoDate } from '../dates.js';
 import type { IsoDate } from '../types.js';
-import { clampLimit, type AnalysisContext } from './common.js';
+import { clampLimit, resolveRange, type AnalysisContext } from './common.js';
 
 export type VitalRating = 'good' | 'needs_improvement' | 'poor';
 export type VitalMetric = 'lcp' | 'inp' | 'cls';
@@ -50,9 +50,8 @@ export async function technicalHealth(ctx: AnalysisContext, p: TechnicalParams) 
 
   if (include.includes('vitals')) {
     const now = ctx.now?.() ?? new Date();
-    const end = p.end ?? toIsoDate(new Date(now.getTime() - 86_400_000));
-    const start = p.start ?? addDays(end, -((p.days ?? 28) - 1));
-    const rows = await ctx.store.queryWebVitals(site.id, { start, end }, MAX_VITALS_PAGES);
+    const range = await resolveRange(p, () => toIsoDate(new Date(now.getTime() - 86_400_000)));
+    const rows = await ctx.store.queryWebVitals(site.id, range, MAX_VITALS_PAGES);
     const pages = rows.map((r) => {
       const ratings = {
         lcp: rateVital('lcp', r.lcpP75),
@@ -83,7 +82,7 @@ export async function technicalHealth(ctx: AnalysisContext, p: TechnicalParams) 
     );
     const listed = p.failingOnly ? pages.filter((x) => x.passes === false) : pages;
     out.vitals = {
-      range: { start, end },
+      range,
       pagesMeasured: pages.length,
       pagesPassing: pages.filter((x) => x.passes === true).length,
       summary,

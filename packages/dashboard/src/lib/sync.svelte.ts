@@ -109,6 +109,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   asc: 'App Store Connect',
   play: 'Google Play',
   appstore: 'App Store public feeds',
+  appleads: 'Apple Ads',
 };
 
 /** "at 14:30 UTC", "on Nov 6, 02:30 UTC", or "on the next run" once the time has passed. */

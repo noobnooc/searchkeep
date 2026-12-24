@@ -27,6 +27,7 @@ import {
   type AppDimension,
   type AppReferrerKind,
   type AppStore,
+  clampLimit,
   comparePeriods,
   discoverSources,
   findCannibalization,
@@ -42,6 +43,7 @@ import {
   type GscSearchType,
   indexCoverage,
   inspectUrl,
+  isIsoDate,
   listSitemaps,
   listSites,
   loadConfig,
@@ -49,6 +51,7 @@ import {
   parseAiCitationsCsv,
   queryPerformance,
   READY_FLAG_KEY,
+  resolveRange,
   runSync,
   safeMessage,
   SearchkeepError,
@@ -556,14 +559,8 @@ app.get(
     const x = q(c);
     const ctx = opsContext(c);
     const site = findSite(ctx.config, x.get('site'));
-    const end = x.get('end') ?? toIsoDate(new Date(Date.now() - 86_400_000));
-    const days = x.num('days') ?? 28;
-    const start = x.get('start') ?? toIsoDate(new Date(Date.parse(`${end}T00:00:00Z`) - (days - 1) * 86_400_000));
-    return {
-      site: site.id,
-      range: { start, end },
-      pages: await ctx.store.queryWebVitals(site.id, { start, end }, Math.min(x.num('limit') ?? 50, 500)),
-    };
+    const range = await resolveRange(x.common(), () => toIsoDate(new Date(Date.now() - 86_400_000)));
+    return { site: site.id, range, pages: await ctx.store.queryWebVitals(site.id, range, clampLimit(x.num('limit'), 50)) };
   }),
 );
 app.get(
@@ -599,7 +596,7 @@ app.get(
 );
 app.get(
   '/api/sync-runs',
-  handle(async (c) => ({ runs: await c.get('store').listSyncRuns(Math.min(Number(c.req.query('limit') ?? 20) || 20, 100)) })),
+  handle(async (c) => ({ runs: await c.get('store').listSyncRuns(clampLimit(q(c).num('limit'), 20, 100)) })),
 );
 app.post(
   '/api/sync',
@@ -621,13 +618,15 @@ app.post(
     const ctx = opsContext(c);
     const x = q(c);
     const site = findSite(ctx.config, x.get('site'));
+    const date = x.get('date');
+    if (date !== undefined && !isIsoDate(date)) throw new SearchkeepError('bad_request', 'date must be YYYY-MM-DD.');
     const text = await c.req.text();
     if (text.length > 5_000_000) throw new SearchkeepError('bad_request', 'CSV is larger than 5 MB.');
     let parsed;
     try {
       parsed = parseAiCitationsCsv(text, {
         domain: site.domain,
-        defaultDate: x.get('date') ?? toIsoDate(new Date()),
+        defaultDate: date ?? toIsoDate(new Date()),
         surface: x.get('surface') ?? 'bing_copilot',
       });
     } catch (err) {
@@ -940,6 +939,7 @@ app.all('*', async (c) => {
   headers.set('x-robots-tag', 'noindex, nofollow');
   headers.set('x-frame-options', 'DENY');
   headers.set('referrer-policy', 'no-referrer');
+  headers.set('x-content-type-options', 'nosniff');
   return new Response(res.body, { status: res.status, headers });
 });
 

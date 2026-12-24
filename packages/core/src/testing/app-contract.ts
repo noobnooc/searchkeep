@@ -2173,6 +2173,9 @@ export function appContract(name: string, makeStore: () => Promise<Store>): void
         const p2 = await replyReview(ctx, base);
         const late = { ...ctx, now: () => new Date(NOW.getTime() + 16 * 60_000) };
         await expect(replyReview(late, { ...base, confirmToken: p2.confirmToken })).rejects.toMatchObject({ code: 'bad_request' });
+        // The next preview clears it, so unconfirmed ones do not pile up.
+        const p3 = await replyReview(late, base);
+        expect(Object.keys(await store.listMeta('reply:pending:'))).toEqual([syncKeys.pendingReply(p3.confirmToken!)]);
         // Google Play: at most 350 characters, through the API when PLAY_REVIEWS_API is on.
         const play = fakePlay({ reviews: 'ok' });
         const pcfg = config({ APP_STORE_PUBLIC_DATA: 'false', ENABLE_WRITES: 'true', PLAY_REVIEWS_API: 'true' });

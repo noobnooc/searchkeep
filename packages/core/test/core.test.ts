@@ -20,15 +20,19 @@ import {
   normalizePage,
   OidcVerifier,
   parseAiCitationsCsv,
+  parseCsv,
   parseIconLinks,
   parseRetryAfter,
   queryPerformance,
   requestJson,
+  resolveRange,
   safeMessage,
   SearchkeepError,
   sniffImage,
+  technicalHealth,
   validateSite,
   webAnalyticsAccountId,
+  decodeEntities,
   discoverSources,
   weekStart,
   withStoredSites,
@@ -346,6 +350,39 @@ describe('helpers', () => {
       date: '2026-10-31',
       page: '/x',
     });
+    // One separator per file, read from the header: the others are part of the values.
+    expect(parseCsv('Page;Citations;Note\n/a;1,204;x\ty\n')).toEqual([
+      ['Page', 'Citations', 'Note'],
+      ['/a', '1,204', 'x\ty'],
+    ]);
+    expect(parseCsv('"Page; URL",Citations\n/a;b,2')).toEqual([
+      ['Page; URL', 'Citations'],
+      ['/a;b', '2'],
+    ]);
+  });
+});
+
+describe('resolveRange', () => {
+  const newest = () => '2026-10-18';
+  it('ends on the newest day and clamps the window', async () => {
+    expect(await resolveRange({}, newest)).toEqual({ start: '2026-09-21', end: '2026-10-18' });
+    expect(await resolveRange({ days: 7, end: '2026-10-07' }, newest)).toEqual({ start: '2026-10-01', end: '2026-10-07' });
+    expect(await resolveRange({ days: 0 }, newest)).toEqual({ start: '2026-10-18', end: '2026-10-18' });
+    expect((await resolveRange({ days: 1e9 }, newest)).start).toBe(addDays('2026-10-18', -3659));
+  });
+
+  it('refuses dates that are not dates, also in technical health', async () => {
+    for (const p of [{ end: 'yesterday' }, { start: '2026-02-30' }, { start: '2026-10-02', end: '2026-10-01' }])
+      await expect(resolveRange(p, newest)).rejects.toMatchObject({ code: 'bad_request' });
+    const config = loadConfig({ SITES: JSON.stringify([{ id: 'acme', domain: 'acme.com' }]) });
+    await expect(technicalHealth({ store: {} as Store, config }, { start: 'soon' })).rejects.toMatchObject({ code: 'bad_request' });
+  });
+});
+
+describe('decodeEntities', () => {
+  it('decodes references and leaves impossible ones as written', () => {
+    expect(decodeEntities('a&amp;b&#38;c&#x26;d &nbsp;')).toBe('a&b&c&d &nbsp;');
+    expect(decodeEntities('&#x110000; &#99999999999;')).toBe('&#x110000; &#99999999999;');
   });
 });
 

@@ -1,8 +1,17 @@
 import { findSite, SearchkeepError } from '../config.js';
 import { AI_REFERRER_HOSTS } from '../crawlers.js';
-import { daysBetween } from '../dates.js';
+import { addDays, daysBetween } from '../dates.js';
 import { GSC_GENERATIVE_AI_SINCE, type CrawlerKind, type CrawlerQuery, type DateRange } from '../types.js';
-import { clampLimit, resolve, type AnalysisContext, type CommonParams } from './common.js';
+import {
+  clampDays,
+  clampLimit,
+  cutNote,
+  MAX_SERIES_ROWS,
+  resolve,
+  seriesLimit,
+  type AnalysisContext,
+  type CommonParams,
+} from './common.js';
 
 /** Keys the per-page funnel rows can be sorted by, descending. */
 export const GEO_SORT_KEYS = ['crawled', 'cited', 'aiVisits', 'clicks', 'impressions', 'googleAiClicks', 'googleAiImpressions'] as const;
@@ -28,6 +37,14 @@ export interface GeoFunnelParams extends CommonParams {
 
 const AI_HOSTS = Object.keys(AI_REFERRER_HOSTS);
 const CRAWLER_GROUPS: CrawlerQuery['groupBy'] = ['crawler', 'operator', 'purpose', 'path', 'status', 'date'];
+/** Most rows of a daily series split by something else: the four crawler purposes over the longest window. */
+const MAX_SPLIT_SERIES_ROWS = 4 * MAX_SERIES_ROWS;
+
+/** Row limit of a grouping: every day when grouped by date alone, a higher maximum when a series is split. */
+function groupLimit(p: CommonParams, groupBy: readonly string[], range: DateRange): number {
+  if (groupBy.length === 1 && groupBy[0] === 'date') return seriesLimit(p.limit, range);
+  return clampLimit(p.limit, 50, groupBy.includes('date') && !groupBy.includes('path') ? MAX_SPLIT_SERIES_ROWS : undefined);
+}
 
 /**
  * Per page: crawled by AI bots → cited by AI answers → visited from AI
@@ -215,17 +232,24 @@ async function crawlerTraffic(ctx: AnalysisContext, p: AiCrawlersParams, kind: C
     if (!CRAWLER_GROUPS.includes(g)) throw new SearchkeepError('bad_request', `Unknown groupBy "${g}". Use: ${CRAWLER_GROUPS.join(', ')}.`);
   }
   const range = await crawlerRange(ctx, r.site.id, p, r.range, kind === 'ai' ? 'ai_crawlers' : 'search_crawlers');
-  const rows = await ctx.store.queryCrawlers({
+  const limit = groupLimit(p, groupBy, range);
+  const query = {
     siteId: r.site.id,
     kind,
     range,
-    groupBy,
     ...(p.crawler ? { crawler: p.crawler } : {}),
     ...(p.pathContains ? { pathContains: p.pathContains } : {}),
-    limit: r.limit,
-  });
-  const total = rows.reduce((s, x) => s + x.requests, 0);
+  };
+  // One row more than returned, to tell whether the limit cut anything.
+  const fetched = await ctx.store.queryCrawlers({ ...query, groupBy, limit: limit + 1 });
+  const cut = fetched.length > limit;
+  const rows = fetched.slice(0, limit);
+  // The total covers every request, also those in rows the limit cut.
+  const total = cut
+    ? ((await ctx.store.queryCrawlers({ ...query, groupBy: [], limit: 1 }))[0]?.requests ?? 0)
+    : rows.reduce((s, x) => s + x.requests, 0);
   const notes: string[] = [];
+  if (cut) notes.push(cutNote(limit));
   if (rows.length === 0)
     notes.push(
       `No ${kind === 'ai' ? 'AI' : 'search engine'} crawler requests recorded for this range. Check that cloudflareZoneId is set and the zone is proxied (orange cloud).`,
@@ -250,10 +274,7 @@ async function crawlerRange(
   const cov = await ctx.store.coverage(siteId);
   const c = cov.find((x) => x.dataset === dataset);
   if (!c?.lastDate) return fallback;
-  const days = Math.max(1, Math.floor(p.days ?? 7));
-  const end = c.lastDate;
-  const start = new Date(Date.parse(`${end}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-  return { start, end };
+  return { start: addDays(c.lastDate, -(clampDays(p.days, 7) - 1)), end: c.lastDate };
 }
 
 export interface AiReferralsParams extends Omit<CommonParams, 'source' | 'brand'> {
@@ -270,18 +291,21 @@ export async function aiReferrals(ctx: AnalysisContext, p: AiReferralsParams) {
     if (!['path', 'refererHost', 'date'].includes(g))
       throw new SearchkeepError('bad_request', `Unknown groupBy "${g}". Use: path, refererHost, date.`);
   }
-  const rows = await ctx.store.queryReferrals({
+  const limit = groupLimit(p, groupBy, r.range);
+  const fetched = await ctx.store.queryReferrals({
     siteId: site.id,
     range: r.range,
     refererHosts: AI_HOSTS,
     groupBy: [...groupBy],
-    limit: clampLimit(p.limit, 50),
+    limit: limit + 1,
   });
+  const rows = fetched.slice(0, limit);
   return {
     site: site.id,
     range: r.range,
     rows: rows.map((x) => (x.refererHost ? { ...x, assistant: AI_REFERRER_HOSTS[x.refererHost] ?? x.refererHost } : x)),
     notes: [
+      ...(fetched.length > limit ? [cutNote(limit)] : []),
       'AI referrals are Web Analytics page loads whose referrer host is a known AI assistant. Many assistants strip referrers, so this undercounts.',
     ],
   };

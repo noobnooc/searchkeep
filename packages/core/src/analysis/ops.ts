@@ -9,7 +9,7 @@ import type { SourceClients } from '../sources.js';
 import { pageToUrl } from '../url.js';
 import type { AppConfig, SearchSource, SiteConfig } from '../types.js';
 import { addDays, previousPeriod, rangeLength, toIsoDate } from '../dates.js';
-import { clampLimit, metrics, resolve, type AnalysisContext, type CommonParams } from './common.js';
+import { clampLimit, MAX_SERIES_ROWS, metrics, resolve, type AnalysisContext, type CommonParams } from './common.js';
 import { aiCrawlers } from './geo.js';
 import { syncProgress, type SyncProgressReport } from '../sync/progress.js';
 import { MAX_INDEX_URLS } from '../sync/run-sync.js';
@@ -608,7 +608,8 @@ export async function overview(ctx: OpsContext, p: CommonParams) {
           dimensions: [source === 'bing' ? 'week' : 'date'],
           orderBy: 'date',
           order: 'asc',
-          limit: 800,
+          // This period and the one before it, up to the longest window each.
+          limit: 2 * MAX_SERIES_ROWS,
         }),
       ]);
       return { source, current: cur[0] ?? metrics(0, 0, null), previous: before[0] ?? metrics(0, 0, null), series: daily };

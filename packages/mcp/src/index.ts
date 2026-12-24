@@ -39,6 +39,7 @@ import {
   setupStatus,
   submitSitemap,
   technicalHealth,
+  MAX_SERIES_ROWS,
   type OpsContext,
   type ReadinessReport,
 } from '@searchkeep/core';
@@ -64,6 +65,17 @@ const common = {
   brand: z.enum(['all', 'brand', 'non_brand']).optional().describe('Split by the configured brand regex. Default all.'),
   limit: z.number().int().min(1).max(500).optional().describe('Maximum rows returned.'),
 };
+/** Limit of the tools that can return a daily series: every period of the range by default. */
+const seriesLimit = (by: string) =>
+  z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SERIES_ROWS)
+    .optional()
+    .describe(
+      `Maximum rows returned. Default 50; grouped only by ${by}, every period of the range (up to ${MAX_SERIES_ROWS}). Rows not grouped by time are at most 500.`,
+    );
 const source = z
   .enum(['gsc', 'bing'])
   .optional()
@@ -79,7 +91,7 @@ const crawlerInput = {
   start: common.start,
   end: common.end,
   days: common.days.describe('Window length in days. Default 7.'),
-  limit: common.limit,
+  limit: seriesLimit('date'),
   groupBy: z
     .array(z.enum(['crawler', 'operator', 'purpose', 'path', 'status', 'date']))
     .max(3)
@@ -222,15 +234,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
           ),
         orderBy: z.enum(['clicks', 'impressions', 'ctr', 'position', 'date']).optional(),
         order: z.enum(['asc', 'desc']).optional(),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(3660)
-          .optional()
-          .describe(
-            'Maximum rows returned. Default 50; grouped only by date, week or month, every period of the range (up to 3660). Other groupings return at most 500.',
-          ),
+        limit: seriesLimit('date, week or month'),
       },
       annotations: READ_ONLY,
     },
@@ -395,7 +399,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
         start: common.start,
         end: common.end,
         days: common.days,
-        limit: common.limit,
+        limit: seriesLimit('date'),
         groupBy: z
           .array(z.enum(['refererHost', 'path', 'date']))
           .max(3)
@@ -532,6 +536,7 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
         "An app's store funnel per store: impressions (App Store), page views (App Store product page views, Google Play store listing visitors), downloads (first-time downloads, store listing acquisitions), redownloads, installs, deletions, active devices and conversion rates, plus App Store revenue (purchases, proceeds and sales in USD, paying users, proceeds per download) and sessions (sessions, average length, sessions per device), compared with the previous period. groupBy adds rows by date, week, month, store, territory, source (search, browse, app_referrer, web_referrer, referral, ...) or referrer (websites, apps and UTM sources that sent people to the store page; ownSite marks the owner's own site), and App Store pages by page_type or page_title (custom product pages, in-app events). Institutional purchases (App Store licenses bought in bulk through Apple Business Manager or Apple School Manager) are left out of the totals, trends and rates unless includeVolumePurchases is true, and listed by source. anomalies lists days where a metric is at least 50 times the median of the 28 days before, with the territory and source behind most of it. Includes the App Store chart position when the opt-in public feeds are on.",
       inputSchema: {
         ...appCommon,
+        limit: seriesLimit('date, week or month (and store)'),
         store: appStore,
         groupBy: z
           .array(z.enum(['date', 'week', 'month', 'store', 'territory', 'source', 'referrer', 'page_type', 'page_title']))
@@ -602,6 +607,13 @@ export function createSearchkeepMcpServer(deps: McpDeps): McpServer {
         'Crash and ANR rates (Google Play, shares of daily users, with the user-perceived rates Google uses for its bad-behavior thresholds; crash and ANR counts from the monthly files) and crash counts (App Store: crashes with a crash log, and crashesExpanded for every crash on device), per day or per app version. The notes say why data is missing (minimum numbers of users).',
       inputSchema: {
         ...appCommon,
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_SERIES_ROWS)
+          .optional()
+          .describe('Maximum rows returned. By date, every day of the range by default; by version, 100 (at most 500).'),
         store: appStore,
         groupBy: z.enum(['date', 'version']).optional().describe('Default date.'),
       },
