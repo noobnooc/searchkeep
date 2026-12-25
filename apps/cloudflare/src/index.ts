@@ -195,6 +195,9 @@ const ACCESS_CHECK_GRACE_MS = 24 * 60 * 60_000;
 const readyFlagCache = new WeakMap<D1Database, { ready: boolean; at: number }>();
 async function recordReadiness(db: D1Database, store: D1Store, report: ReadinessReport): Promise<void> {
   const ready = report.state === 'ready';
+  // The Access API did not answer: this request stays locked, but that says nothing about the setup,
+  // so the cron keeps syncing. It checks Access itself, and locks when that fails for a whole day.
+  if (report.transient) return;
   const cached = readyFlagCache.get(db);
   if (cached && cached.ready === ready && Date.now() - cached.at < 60_000) return;
   const current = (await store.getMeta(READY_FLAG_KEY)) !== null;
@@ -235,7 +238,8 @@ function errorResponse(c: C, err: unknown) {
   return c.json({ error: safeMessage(err), code: 'internal' }, 500);
 }
 
-function lockedMessage(state: ReadinessReport['state'], origin: string): string {
+function lockedMessage({ state, transient }: Pick<ReadinessReport, 'state' | 'transient'>, origin: string): string {
+  if (transient) return `Searchkeep could not check the Cloudflare Access setup of ${origin} just now. Try again in a minute.`;
   switch (state) {
     case 'oauth_disabled':
       return `Searchkeep is locked: enable Managed OAuth on the Cloudflare Access application protecting ${origin}.`;
@@ -319,10 +323,10 @@ async function attachStore(c: C): Promise<void> {
 app.all('/mcp', async (c) => {
   const origin = new URL(c.req.url).origin;
   const auth = c.get('auth');
-  if (!auth.ok) return mcpLockedResponse(lockedMessage('no_access', origin));
+  if (!auth.ok) return mcpLockedResponse(lockedMessage({ state: 'no_access' }, origin));
   await attachStore(c);
   const report = await readiness(c);
-  if (report.state !== 'ready') return mcpLockedResponse(lockedMessage(report.state, origin));
+  if (report.state !== 'ready') return mcpLockedResponse(lockedMessage(report, origin));
   return handleMcpRequest(c.req.raw, { ctx: opsContext(c), readiness: async () => report });
 });
 
@@ -361,7 +365,7 @@ app.use('/api/*', async (c, next) => {
   const report = await readiness(c);
   if (report.state !== 'ready')
     return c.json(
-      { error: lockedMessage(report.state, new URL(c.req.url).origin), code: 'locked', state: report.state, checks: report.checks },
+      { error: lockedMessage(report, new URL(c.req.url).origin), code: 'locked', state: report.state, checks: report.checks },
       403,
     );
   await next();
