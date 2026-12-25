@@ -177,7 +177,7 @@ Sync: the cron runs every 15 minutes. Each pass does only what is due within its
 - Managed OAuth makes Access a full OAuth 2.1 server for MCP clients.
 - The Worker verifies the \`Cf-Access-Jwt-Assertion\` JWT on every request (signature via the team domain's JWKS, iss, aud, exp). The team domain and AUD come only from Secrets and are never learned from traffic.
 - Public endpoints: \`/setup\` (generic guide, no data), \`/healthz\` (returns only {"ok":true}) and \`/robots.txt\`. Without a valid JWT, every other page shows the setup guide, \`/api/*\` returns 403 and \`/mcp\` returns a JSON-RPC error.
-- The cron syncs only after a \`ready\` flag has been recorded in D1 by an authenticated request; an authenticated request that sees a failing check clears it, and every cron pass re-reads the Access application through the API and clears the flag if Access was turned off or loosened.
+- The cron syncs only after a \`ready\` flag has been recorded in D1 by an authenticated request; an authenticated request that sees a problem with the setup clears it, and every cron pass re-reads the Access application through the API and clears the flag if Access was turned off or loosened. When the API does not answer, requests are refused and the cron pass is skipped, but the flag stays; after 24 hours of such failures the cron clears it.
 
 Readiness states:
 

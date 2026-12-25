@@ -116,12 +116,12 @@ Cf-Access-Jwt-Assertion: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
 <p>
   Cron Triggers are invoked by Cloudflare internally, carry no JWT and do not pass through Access. To keep the sync from
   running on an unprotected deployment, the Worker records a <strong>ready flag</strong> in D1 the first time an
-  authenticated request is fully <code>ready</code>, and clears it whenever an authenticated request sees a failing
-  check. The cron syncs only while the flag is set, and every pass (every 15 minutes) re-reads the Access application
-  through the API first: if Access was turned off or the policy loosened, it clears the flag and does not sync. If the
-  API does not answer (a network error, a time-out, throttling or a 5xx), the pass is skipped without syncing and the
-  flag is kept, so a passing outage does not switch the sync off; after 24 hours of such failures the cron clears the
-  flag anyway.
+  authenticated request is fully <code>ready</code>, and clears it when an authenticated request sees that something is
+  wrong with the setup. The cron syncs only while the flag is set, and every pass (every 15 minutes) re-reads the Access
+  application through the API first: if Access was turned off or the policy loosened, it clears the flag and does not
+  sync. If the API does not answer (a network error, a time-out, throttling or a 5xx), dashboard and MCP requests are
+  refused with a message to try again and the cron pass is skipped without syncing, but the flag is kept, so a passing
+  outage does not switch the sync off; after 24 hours of such failures the cron clears the flag anyway.
   Anonymous requests can never set or clear the flag.
 </p>
 
