@@ -27,7 +27,7 @@
   ];
   const params = () => ({ app: ui.appId, ...(store === 'all' ? {} : { store }), ...ui.appRangeParams() });
   const bySource = resource<AppPerformanceResponse>(() => (ui.appId ? apiUrl('/api/app-performance', { ...params(), groupBy: 'store,source', limit: 100 }) : null));
-  const byTerritory = resource<AppPerformanceResponse>(() => (ui.appId ? apiUrl('/api/app-performance', { ...params(), groupBy: 'store,territory', limit: 200 }) : null));
+  const byTerritory = resource<AppPerformanceResponse>(() => (ui.appId ? apiUrl('/api/app-performance', { ...params(), groupBy: 'store,territory', limit: 500 }) : null));
   const referrers = resource<AppPerformanceResponse>(() => (ui.appId ? apiUrl('/api/app-performance', { ...params(), groupBy: 'referrer', limit: 100 }) : null));
   const terms = resource<AppSearchTermsResponse>(() =>
     ui.appId && app?.playPackage && store !== 'apple' ? apiUrl('/api/app-search-terms', { app: ui.appId, ...ui.appRangeParams(), limit: 200 }) : null,

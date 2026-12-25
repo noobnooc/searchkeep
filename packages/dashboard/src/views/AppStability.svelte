@@ -18,7 +18,7 @@
   import type { AppBreakdownDimension, AppBreakdownResponse, AppBreakdownRow, AppStabilityResponse, AppStore, AppVitalsRow } from '../lib/types';
 
   const params = () => ({ app: ui.appId, ...ui.appRangeParams() });
-  const byDate = resource<AppStabilityResponse>(() => (ui.appId ? apiUrl('/api/app-stability', { ...params(), groupBy: 'date', limit: 2000 }) : null));
+  const byDate = resource<AppStabilityResponse>(() => (ui.appId ? apiUrl('/api/app-stability', { ...params(), groupBy: 'date' }) : null));
   const byVersion = resource<AppStabilityResponse>(() => (ui.appId ? apiUrl('/api/app-stability', { ...params(), groupBy: 'version', limit: 100 }) : null));
 
   /** Google flags apps above these user-perceived rates (Android vitals). */

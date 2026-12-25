@@ -266,7 +266,7 @@ export interface Store {
   }): Promise<AppAdsShareRow[]>;
   /** Replaces a Framework Usage report's rows (report: its slug) on the days in `dates`. */
   writeAppFramework(appId: string, report: string, dates: IsoDate[], rows: AppFrameworkInput[]): Promise<number>;
-  /** A Framework Usage report's rows in the range, oldest first. */
+  /** A Framework Usage report's rows in the range, oldest first; the newest `limit` rows. */
   queryAppFramework(appId: string, report: string, range: DateRange, limit?: number): Promise<AppFrameworkRow[]>;
   /** Replaces the App Store opt-in counts of the days in `dates`. */
   writeAppOptIn(appId: string, dates: IsoDate[], rows: AppOptInInput[]): Promise<number>;
@@ -291,7 +291,7 @@ export interface Store {
   queryAppStore(q: AppStoreQuery): Promise<AppStoreRow[]>;
   queryAppSearchTerms(q: AppSearchTermQuery): Promise<AppSearchTermRow[]>;
   queryAppReferrers(q: AppReferrerQuery): Promise<AppReferrerRow[]>;
-  /** Rating rows per store, day and territory, oldest first. */
+  /** Rating rows per store, day and territory, oldest first; the newest 10,000. */
   queryAppRatings(q: AppRatingQuery): Promise<AppRatingRow[]>;
   /** Reviews written in the range, newest first. */
   listAppReviews(q: AppReviewQuery): Promise<AppReviewRow[]>;

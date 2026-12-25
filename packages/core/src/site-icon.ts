@@ -6,6 +6,7 @@
  * fetched, redirects included, and a response counts only when its bytes are
  * an image, so an HTML "soft 404" is skipped.
  */
+import { decodeEntities } from './entities.js';
 import { readCapped } from './http.js';
 import { onSiteDomain } from './url.js';
 
@@ -42,17 +43,6 @@ const DEFAULT_TIMEOUT_MS = 8_000;
 const LINKS_PER_KIND = 2;
 const MAX_REDIRECTS = 5;
 const USER_AGENT = 'Searchkeep icon reader';
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e: string) => {
-    const k = e.toLowerCase();
-    if (k.startsWith('#x')) return String.fromCodePoint(Number.parseInt(k.slice(2), 16));
-    if (k.startsWith('#')) return String.fromCodePoint(Number.parseInt(k.slice(1), 10));
-    return ENTITIES[k] ?? m;
-  });
-}
 
 function attributes(tag: string): Map<string, string> {
   const attrs = new Map<string, string>();

@@ -27,7 +27,7 @@
 
   const range = () => ui.rangeParams({ relativeAll: true });
   const series = resource<AiCrawlersResponse>(() =>
-    ui.siteId ? apiUrl('/api/search-crawlers', { site: ui.siteId, ...range(), groupBy: 'date', limit: 500 }) : null,
+    ui.siteId ? apiUrl('/api/search-crawlers', { site: ui.siteId, ...range(), groupBy: 'date' }) : null,
   );
   const table = resource<AiCrawlersResponse>(() =>
     ui.siteId
@@ -114,7 +114,7 @@
     {/if}
   {/if}
   {#snippet footer()}
-    <Notes notes={series.data?.notes} />
+    <Notes notes={[...(series.data?.notes ?? []), ...(table.data?.notes ?? [])]} />
   {/snippet}
 </Card>
 

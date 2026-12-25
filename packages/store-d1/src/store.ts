@@ -1783,9 +1783,11 @@ export class D1Store implements Store {
       daily_average: number | null;
     }>(
       `SELECT store, date, territory, average, count, daily_average FROM app_ratings WHERE ${where.join(' AND ')}
-       ORDER BY date ASC, store, territory LIMIT 10000`,
+       ORDER BY date DESC, store, territory LIMIT 10000`,
       ...binds,
     );
+    // The newest rows are kept when there are too many; the result is oldest first.
+    rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return rows.map((r) => ({
       store: r.store,
       date: r.date,
@@ -1847,7 +1849,7 @@ export class D1Store implements Store {
       binds.push(appStore(q.store));
       where.push(`store = ?${binds.length}`);
     }
-    const limit = Math.max(1, Math.min(q.limit ?? 500, 5_000));
+    const limit = Math.max(1, Math.min(q.limit ?? 500, 10_000));
     // Rates of several days or versions: weighted by each row's distinct users.
     const rate = (c: string) =>
       `SUM(CASE WHEN ${c} IS NOT NULL THEN ${c} * COALESCE(distinct_users, 1) END) / NULLIF(SUM(CASE WHEN ${c} IS NOT NULL THEN COALESCE(distinct_users, 1) END), 0)`;
@@ -2215,7 +2217,7 @@ export class D1Store implements Store {
        ${dims.length ? `GROUP BY ${dims.map((d) => column[d]).join(', ')}` : ''}
        HAVING COUNT(*) > 0
        ORDER BY ${dims.includes('date') ? 'date ASC, ' : ''}count DESC${dims.length ? `, ${dims.map((d) => column[d]).join(', ')}` : ''}
-       LIMIT ${Math.max(1, Math.min(10000, Math.floor(q.limit ?? 5000)))}`,
+       LIMIT ${Math.max(1, Math.min(50_000, Math.floor(q.limit ?? 5000)))}`,
       ...binds,
     );
     return rows.map((r) => {
@@ -2272,13 +2274,15 @@ export class D1Store implements Store {
       binds.push(q.territory);
       where.push(`territory = ?${binds.length}`);
     }
+    if (q.refundsOnly) where.push('(refunds > 0 OR refund_proceeds_cents > 0)');
+    const order = q.refundsOnly ? ['DESC', 'refundProceedsCents'] : ['ASC', 'proceedsCents'];
     const rows = await this.all<Record<string, string | number | null>>(
       `SELECT ${dims.map((d) => `${column[d]} AS ${d}, `).join('')}SUM(purchases) AS purchases, SUM(refunds) AS refunds,
               SUM(proceeds_cents) AS proceedsCents, SUM(refund_proceeds_cents) AS refundProceedsCents, SUM(sales_cents) AS salesCents
        FROM app_products_daily WHERE ${where.join(' AND ')}
        ${dims.length ? `GROUP BY ${dims.map((d) => column[d]).join(', ')}` : ''}
        HAVING COUNT(*) > 0
-       ORDER BY ${dims.includes('date') ? 'date ASC, ' : ''}proceedsCents DESC${dims.length ? `, ${dims.map((d) => column[d]).join(', ')}` : ''}
+       ORDER BY ${dims.includes('date') ? `date ${order[0]}, ` : ''}${order[1]} DESC${dims.length ? `, ${dims.map((d) => column[d]).join(', ')}` : ''}
        LIMIT ${Math.max(1, Math.min(10000, Math.floor(q.limit ?? 1000)))}`,
       ...binds,
     );
@@ -2393,6 +2397,8 @@ export class D1Store implements Store {
       binds.push(q.territory);
       where.push(`territory = ?${binds.length}`);
     }
+    if (q.refundsOnly) where.push('refund_units > 0');
+    const order = q.refundsOnly ? ['DESC', 'refundProceedsCents'] : ['ASC', 'proceedsCents'];
     // A title is the same for every row of a SKU: grouped by SKU, the title comes along.
     const select = dims.map((d) => (d === 'title' && dims.includes('sku') ? 'MAX(title) AS title' : `${column[d]} AS ${d}`));
     const group = dims.filter((d) => !(d === 'title' && dims.includes('sku'))).map((d) => column[d]);
@@ -2402,7 +2408,7 @@ export class D1Store implements Store {
        FROM app_sales_daily WHERE ${where.join(' AND ')}
        ${group.length ? `GROUP BY ${group.join(', ')}` : ''}
        HAVING COUNT(*) > 0
-       ORDER BY ${dims.includes('date') ? 'date ASC, ' : ''}proceedsCents DESC${group.length ? `, ${group.join(', ')}` : ''}
+       ORDER BY ${dims.includes('date') ? `date ${order[0]}, ` : ''}${order[1]} DESC${group.length ? `, ${group.join(', ')}` : ''}
        LIMIT ${Math.max(1, Math.min(10000, Math.floor(q.limit ?? 1000)))}`,
       ...binds,
     );
@@ -2454,7 +2460,8 @@ export class D1Store implements Store {
             `INSERT INTO app_store_pages_daily (app_id, date, level, page_type, page_title, ${cols.join(', ')})
              SELECT ?1, j.value->>'d', ?2, j.value->>'p', j.value->>'t', ${cols.map((_c, i) => `COALESCE(j.value->>'m${i}', 0)`).join(', ')}
              FROM json_each(?3) j WHERE true
-             ON CONFLICT (app_id, date, level, page_type, page_title) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}`,
+             ON CONFLICT (app_id, date, level, page_type, page_title) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}
+             WHERE ${cols.map((c) => `app_store_pages_daily.${c} != excluded.${c}`).join(' OR ')}`,
           )
           .bind(appId, level, JSON.stringify(group)),
       ),
@@ -2571,12 +2578,14 @@ export class D1Store implements Store {
   async queryAppFramework(appId: string, report: string, range: DateRange, limit = 20000): Promise<AppFrameworkRow[]> {
     const rows = await this.all<{ date: string; dims: string; metrics: string }>(
       `SELECT date, dims, metrics FROM app_framework_daily WHERE app_id = ?1 AND report = ?2 AND date >= ?3 AND date <= ?4
-       ORDER BY date ASC LIMIT ${Math.max(1, Math.min(50000, Math.floor(limit)))}`,
+       ORDER BY date DESC LIMIT ${Math.max(1, Math.min(50000, Math.floor(limit)))}`,
       appId,
       report,
       range.start,
       range.end,
     );
+    // The newest rows are kept when there are too many; the result is oldest first.
+    rows.reverse();
     const parse = <T>(s: string, fallback: T): T => {
       try {
         return JSON.parse(s) as T;
@@ -2806,11 +2815,13 @@ export class D1Store implements Store {
   async queryAppChartRanks(appId: string, range: DateRange): Promise<AppChartRankInput[]> {
     const rows = await this.all<AppChartRankInput>(
       `SELECT date, territory, chart, genre, rank FROM app_chart_ranks WHERE app_id = ?1 AND date >= ?2 AND date <= ?3
-       ORDER BY date ASC, territory, chart, genre LIMIT 5000`,
+       ORDER BY date DESC, territory, chart, genre LIMIT 5000`,
       appId,
       range.start,
       range.end,
     );
+    // The newest checks are kept when there are too many; the result is oldest first.
+    rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return rows.map((r) => ({ ...r, rank: r.rank === null ? null : Number(r.rank) }));
   }
 

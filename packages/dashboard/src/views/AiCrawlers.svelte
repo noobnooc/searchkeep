@@ -37,9 +37,10 @@
   ];
 
   const range = () => ui.rangeParams({ relativeAll: true });
-  const series = resource<AiCrawlersResponse>(() => (ui.siteId ? apiUrl('/api/ai-crawlers', { site: ui.siteId, ...range(), groupBy: 'purpose,date', limit: 500 }) : null));
+  // One row per day and purpose: four a day over the longest window.
+  const series = resource<AiCrawlersResponse>(() => (ui.siteId ? apiUrl('/api/ai-crawlers', { site: ui.siteId, ...range(), groupBy: 'purpose,date', limit: 14_640 }) : null));
   const table = resource<AiCrawlersResponse>(() =>
-    ui.siteId ? apiUrl('/api/ai-crawlers', { site: ui.siteId, ...range(), groupBy: group === 'crawler' ? 'crawler,operator,purpose' : group, limit: group === 'date' ? 500 : 100 }) : null,
+    ui.siteId ? apiUrl('/api/ai-crawlers', { site: ui.siteId, ...range(), groupBy: group === 'crawler' ? 'crawler,operator,purpose' : group, limit: group === 'date' ? undefined : 100 }) : null,
   );
 
   const chart = $derived.by(() => {
@@ -61,7 +62,6 @@
   // Purposes with no requests are left out; each purpose keeps its own color.
   const shown = $derived(chart ? PURPOSES.filter((p) => (chart.totals[p.key] ?? 0) > 0) : PURPOSES);
   const total = $derived(series.data?.totalRequests ?? 0);
-  const truncated = $derived((series.data?.rows.length ?? 0) >= 500);
 
   const maxReq = $derived(Math.max(1, ...(table.data?.rows.map((r) => r.requests) ?? [])));
   const tableTotal = $derived(table.data?.totalRequests ?? 0);
@@ -144,8 +144,8 @@
         </div>
       {/if}
       {#snippet footer()}
-        <Notes notes={[...(series.data?.notes ?? []), ...(truncated ? ['Only the 500 largest purpose × day buckets are shown; choose a shorter range for every day.'] : [])]} />
-        {#if !series.data?.notes.length && !truncated}<span>Purposes follow each operator’s own documentation. Cloudflare keeps about 30 days of history; Searchkeep keeps everything it has synced.</span>{/if}
+        <Notes notes={series.data?.notes} />
+        {#if !series.data?.notes.length}<span>Purposes follow each operator’s own documentation. Cloudflare keeps about 30 days of history; Searchkeep keeps everything it has synced.</span>{/if}
       {/snippet}
     </Card>
 
@@ -164,6 +164,9 @@
           <DataTable label="AI crawler requests by {group}" rows={table.data.rows} {columns} sort={group === 'date' ? { key: 'date', dir: 'desc' } : { key: 'requests', dir: 'desc' }} limit={25} />
         {/key}
       {/if}
+      {#snippet footer()}
+        <Notes notes={table.data?.rows.length ? table.data.notes : undefined} />
+      {/snippet}
     </Card>
   </div>
 {/if}

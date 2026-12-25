@@ -207,7 +207,13 @@ async function runSyncPass(
   const writesKey = syncKeys.writes(today);
   // The daily write budget counts what the database bills (index entries included) when the
   // store can tell, and the rows the write methods report otherwise.
-  const writesBefore = Number((await store.getMeta(writesKey)) ?? '0') || 0;
+  const storedWrites = await store.getMeta(writesKey);
+  const writesBefore = Number(storedWrites ?? '0') || 0;
+  // The first pass of a day drops the counters of the days before it (a few at a time).
+  if (storedWrites === null) {
+    const old = Object.keys(await store.listMeta(syncKeys.writes(''))).filter((key) => key < writesKey);
+    for (const key of old.slice(0, 50)) await store.deleteMeta(key);
+  }
   const billedAtStart = store.billedRowsWritten?.();
   let reportedRows = 0;
   const writesToday = () =>
@@ -479,6 +485,8 @@ async function runSyncPass(
     return { id: runId, startedAt: now.toISOString(), trigger: ctx.trigger, ...patch, status, rowsWritten } as SyncRunRecord;
   } catch (err) {
     const message = safeMessage(err);
+    // What this pass wrote counts against the day's budget all the same.
+    await whileBusy(store, () => store.setMeta(writesKey, String(writesToday()))).catch(() => undefined);
     await whileBusy(store, () =>
       store.finishSyncRun(runId, {
         finishedAt: new Date().toISOString(),

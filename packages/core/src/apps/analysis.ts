@@ -3,7 +3,7 @@
  * Every function aggregates on the server and returns a compact, capped result.
  */
 import { findApp, SearchkeepError } from '../config.js';
-import { addDays, assertRange, isIsoDate, previousPeriod, toIsoDate } from '../dates.js';
+import { addDays, daysBetween, previousPeriod, toIsoDate } from '../dates.js';
 import { safeMessage } from '../errors.js';
 import { SourceError } from '../http.js';
 import type { AscClient, AscReportRequest } from '../sources.js';
@@ -25,7 +25,7 @@ import {
   type IsoDate,
   VOLUME_PURCHASE_SOURCES,
 } from '../types.js';
-import { clampLimit, round } from '../analysis/common.js';
+import { clampLimit, cutNote, MAX_SERIES_ROWS, resolveRange, round, seriesLimit } from '../analysis/common.js';
 import { APP_STORE_GENRES } from './genres.js';
 import { BREAKDOWN_VALUES_PER_DAY, playCurrencyKey, slug } from './reports.js';
 import { appStorefronts, byStorefront } from './storefronts.js';
@@ -56,22 +56,11 @@ async function resolveApp(ctx: OpsContext, p: AppParams, defaults: { days?: numb
   if (p.store === 'apple' && !app.appleId) throw new SearchkeepError('bad_request', `${app.name} has no App Store Apple ID.`);
   if (p.store === 'play' && !app.playPackage) throw new SearchkeepError('bad_request', `${app.name} has no Google Play package.`);
   const now = ctx.now ? ctx.now() : new Date();
-  let end: string;
-  if (p.end !== undefined) {
-    if (!isIsoDate(p.end)) throw new SearchkeepError('bad_request', 'end must be YYYY-MM-DD.');
-    end = p.end;
-  } else end = (await ctx.store.latestAppDate(app.id, p.store)) ?? toIsoDate(new Date(now.getTime() - 86_400_000));
-  let start: string;
-  if (p.start !== undefined) {
-    if (!isIsoDate(p.start)) throw new SearchkeepError('bad_request', 'start must be YYYY-MM-DD.');
-    start = p.start;
-  } else start = addDays(end, -(Math.max(1, Math.min(3660, Math.floor(p.days ?? defaults.days ?? 28))) - 1));
-  let range: DateRange;
-  try {
-    range = assertRange({ start, end });
-  } catch (e) {
-    throw new SearchkeepError('bad_request', (e as Error).message);
-  }
+  const range = await resolveRange(
+    p,
+    async () => (await ctx.store.latestAppDate(app.id, p.store)) ?? toIsoDate(new Date(now.getTime() - 86_400_000)),
+    defaults.days,
+  );
   return { app, store: p.store, range, limit: clampLimit(p.limit, defaults.limit ?? 50), notes: [] };
 }
 
@@ -156,6 +145,10 @@ export interface AppPerformanceParams extends AppParams {
 export const ANOMALY_FACTOR = 50;
 /** ...and only when it has at least this many (a few downloads on a quiet day are not an anomaly). */
 const ANOMALY_MIN = 100;
+/** Days of stored history a day needs before it to be judged: an app's first days have nothing to compare with. */
+const ANOMALY_MIN_HISTORY = 14;
+/** Flagged days whose territory and source are looked up, one query each: the largest ones. */
+const ANOMALY_MAX_LOOKUPS = 20;
 const ANOMALY_METRICS = ['downloads', 'impressions', 'pageViewsUnique', 'installs'] as const;
 
 function median(xs: number[]): number {
@@ -163,6 +156,11 @@ function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+/** The first day a store's funnel data is stored for. */
+async function firstStoreDate(ctx: OpsContext, appId: string, store: AppStore): Promise<IsoDate | null> {
+  return (await ctx.store.appCoverage(appId)).find((c) => c.dataset === 'store' && c.store === store)?.firstDate ?? null;
 }
 
 /**
@@ -187,6 +185,7 @@ async function findAnomalies(
     limit: 4000,
   });
   const byDate = new Map(days.map((d) => [d.date!, d]));
+  let firstStored: IsoDate | null | undefined; // read once, and only when a day stands out
   const out: Array<{
     store: AppStore;
     date: IsoDate;
@@ -202,15 +201,30 @@ async function findAnomalies(
     for (const metric of ANOMALY_METRICS) {
       const value = today[metric];
       if (value < ANOMALY_MIN) continue;
+      const on = (offset: number) => byDate.get(addDays(d, offset))?.[metric] ?? 0;
       const window: number[] = [];
-      for (let i = 1; i <= 28; i++) window.push(byDate.get(addDays(d, -i))?.[metric] ?? 0);
-      const m = median(window);
+      for (let i = 1; i <= 28; i++) window.push(on(-i));
+      if (value < ANOMALY_FACTOR * Math.max(median(window), 1)) continue;
+      // Days before the first stored one are unknown, not 0: they made every one of a newly
+      // connected app's first days an anomaly.
+      if (firstStored === undefined) firstStored = await firstStoreDate(ctx, appId, store);
+      if (!firstStored) continue;
+      const history = Math.min(28, daysBetween(firstStored, d));
+      if (history < ANOMALY_MIN_HISTORY) continue;
+      const m = median(window.slice(0, history));
       if (value < ANOMALY_FACTOR * Math.max(m, 1)) continue;
+      // A metric that starts from nothing and stays at that level has only begun to be reported
+      // (each store report has a history of its own): it has to stand out from the days around it.
+      if (m === 0) {
+        const around = window.filter((x) => x > 0);
+        for (let i = 1; i <= ANOMALY_MIN_HISTORY && addDays(d, i) <= range.end; i++) around.push(on(i));
+        if (value < ANOMALY_FACTOR * Math.max(median(around), 1)) continue;
+      }
       out.push({ store, date: d, metric, value, median28: m, ratio: m > 0 ? round(value / m, 1) : null });
     }
   }
-  // What was behind each flagged day: the territory and source with the most of it.
-  for (const a of out) {
+  // What was behind the flagged days: the territory and source with the most of it.
+  for (const a of [...out].sort((x, y) => y.value - x.value).slice(0, ANOMALY_MAX_LOOKUPS)) {
     const parts = await ctx.store.queryAppStore({
       appId,
       store,
@@ -309,34 +323,42 @@ export async function appPerformance(ctx: OpsContext, p: AppPerformanceParams) {
   ];
   for (const g of p.groupBy ?? [])
     if (!valid.includes(g)) throw new SearchkeepError('bad_request', `groupBy must be any of ${valid.join(', ')}.`);
-  const rows = groupBy.length
-    ? (
-        await ctx.store.queryAppStore({
-          appId: r.app.id,
-          ...(r.store ? { store: r.store } : {}),
-          range: r.range,
-          dimensions: groupBy,
-          ...filters,
-          ...(groupBy.includes('source') ? {} : exclude),
-          orderBy: groupBy.some((g) => g === 'date' || g === 'week' || g === 'month') ? 'date' : 'pageViewsUnique',
-          order: groupBy.some((g) => g === 'date' || g === 'week' || g === 'month') ? 'asc' : 'desc',
-          limit: r.limit,
-        })
-      ).map((x) => ({ ...x, ...funnel(x) }))
-    : [];
-  let referrers:
-    Array<{ store: AppStore; kind: AppReferrerKind; referrer: string; pageViews: number; downloads: number; ownSite: boolean }> | undefined;
-  if (p.groupBy?.includes('referrer')) {
-    const own = ownDomains(ctx, r.app);
-    referrers = (
-      await ctx.store.queryAppReferrers({
+  const isTime = (g: string) => g === 'date' || g === 'week' || g === 'month';
+  const byTime = groupBy.some(isTime);
+  // Grouped by time alone (or per store), every period of the range; one row more than returned
+  // tells whether the limit cut anything.
+  const rowLimit =
+    byTime && groupBy.every((g) => isTime(g) || g === 'store')
+      ? seriesLimit(p.limit, r.range, groupBy.includes('store') ? stores.length : 1)
+      : clampLimit(p.limit, 50, byTime ? MAX_SERIES_ROWS : undefined);
+  const found = groupBy.length
+    ? await ctx.store.queryAppStore({
         appId: r.app.id,
         ...(r.store ? { store: r.store } : {}),
         range: r.range,
-        ...(p.referrerKind ? { kind: p.referrerKind } : {}),
-        limit: r.limit,
+        dimensions: groupBy,
+        ...filters,
+        ...(groupBy.includes('source') ? {} : exclude),
+        orderBy: byTime ? 'date' : 'pageViewsUnique',
+        order: byTime ? 'asc' : 'desc',
+        limit: rowLimit + 1,
       })
-    ).map((x) => {
+    : [];
+  const rows = found.slice(0, rowLimit).map((x) => ({ ...x, ...funnel(x) }));
+  let referrers:
+    Array<{ store: AppStore; kind: AppReferrerKind; referrer: string; pageViews: number; downloads: number; ownSite: boolean }> | undefined;
+  let moreReferrers = false;
+  if (p.groupBy?.includes('referrer')) {
+    const own = ownDomains(ctx, r.app);
+    const list = await ctx.store.queryAppReferrers({
+      appId: r.app.id,
+      ...(r.store ? { store: r.store } : {}),
+      range: r.range,
+      ...(p.referrerKind ? { kind: p.referrerKind } : {}),
+      limit: r.limit + 1,
+    });
+    moreReferrers = list.length > r.limit;
+    referrers = list.slice(0, r.limit).map((x) => {
       // Websites, and UTM sources named after a domain, are the user's own when they match one of their sites.
       const host = x.referrer.toLowerCase().replace(/^www\./, '');
       return { ...x, ownSite: x.kind !== 'app' && own.some((d) => host === d || host.endsWith(`.${d}`)) };
@@ -344,23 +366,30 @@ export async function appPerformance(ctx: OpsContext, p: AppPerformanceParams) {
   }
   // App Store funnel per product page (type, or type and title for custom product pages and in-app events).
   const pageLevel = p.groupBy?.includes('page_title') ? 'title' : p.groupBy?.includes('page_type') ? 'type' : null;
-  const pages =
+  const pageRows =
     pageLevel && r.store !== 'play' && r.app.appleId
-      ? (await ctx.store.queryAppPages({ appId: r.app.id, range: r.range, level: pageLevel, limit: r.limit })).map((x) => ({
-          pageType: x.pageType,
-          ...(pageLevel === 'title' ? { pageTitle: x.pageTitle } : {}),
-          impressions: x.impressions,
-          impressionsUnique: x.impressionsUnique,
-          pageViews: x.pageViews,
-          pageViewsUnique: x.pageViewsUnique,
-          downloads: x.downloads,
-          pageConversion: x.pageViewsUnique > 0 ? round(x.downloads / x.pageViewsUnique, 4) : null,
-        }))
+      ? await ctx.store.queryAppPages({ appId: r.app.id, range: r.range, level: pageLevel, limit: r.limit + 1 })
       : undefined;
+  const morePages = (pageRows?.length ?? 0) > r.limit;
+  const pages = pageRows
+    ? pageRows.slice(0, r.limit).map((x) => ({
+        pageType: x.pageType,
+        ...(pageLevel === 'title' ? { pageTitle: x.pageTitle } : {}),
+        impressions: x.impressions,
+        impressionsUnique: x.impressionsUnique,
+        pageViews: x.pageViews,
+        pageViewsUnique: x.pageViewsUnique,
+        downloads: x.downloads,
+        pageConversion: x.pageViewsUnique > 0 ? round(x.downloads / x.pageViewsUnique, 4) : null,
+      }))
+    : undefined;
   const charts = r.store !== 'play' && r.app.appleId ? await latestCharts(ctx, r.app, r.range) : [];
   const anomalies = (await Promise.all(stores.map((s) => findAnomalies(ctx, r.app.id, s, r.range, filters)))).flat();
   const history = r.store !== 'play' && r.app.appleId ? await appStoreHistory(ctx, r.app) : [];
   const notes = [...r.notes, ...stores.map((s) => STORE_NOTES[s])];
+  if (found.length > rowLimit) notes.push(`rows: ${cutNote(rowLimit)}`);
+  if (moreReferrers) notes.push(`referrers: ${cutNote(r.limit)}`);
+  if (morePages) notes.push(`pages: ${cutNote(r.limit)}`);
   for (const s of perStore)
     if (s.volumePurchaseDownloads)
       notes.push(
@@ -553,11 +582,17 @@ export async function appReviews(ctx: OpsContext, p: AppReviewsParams) {
       limit: r.limit,
     }),
     // The current rating may be newer than the range's last day (the public feed is read daily).
-    ctx.store.queryAppRatings({
-      appId: r.app.id,
-      ...(r.store ? { store: r.store } : {}),
-      range: { start: r.range.start, end: maxDate(r.range.end, toIsoDate(ctx.now ? ctx.now() : new Date())) },
-    }),
+    // Google Play has a row per country and day too; only its overall rating is shown.
+    Promise.all(
+      storesOf(r.app, r.store).map((store) =>
+        ctx.store.queryAppRatings({
+          appId: r.app.id,
+          store,
+          range: { start: r.range.start, end: maxDate(r.range.end, toIsoDate(ctx.now ? ctx.now() : new Date())) },
+          ...(store === 'play' ? { territory: ALL_KEY } : {}),
+        }),
+      ),
+    ).then((x) => x.flat()),
   ]);
   // App Store ratings are per storefront: show the most important one that has ratings.
   const storefronts = (await appStorefronts(ctx.store, r.app, toIsoDate(ctx.now ? ctx.now() : new Date()))).map((t) => t.toUpperCase());
@@ -568,9 +603,7 @@ export async function appReviews(ctx: OpsContext, p: AppReviewsParams) {
     const avg = count ? Object.entries(dist).reduce((t, [k, v]) => t + Number(k) * v, 0) / count : null;
     // The rating everyone sees: Google Play's overall average, or the App Store's (public feed) in
     // the first storefront with ratings. An average of 0 (stored before it meant "no ratings") is none.
-    const series = ratingRows
-      .filter((x) => x.store === store && (store === 'play' ? x.territory === ALL_KEY : true))
-      .map((x) => (x.average === 0 ? { ...x, average: null } : x));
+    const series = ratingRows.filter((x) => x.store === store).map((x) => (x.average === 0 ? { ...x, average: null } : x));
     const ordered = byStorefront(
       [...new Set(series.map((x) => x.territory))].map((t) => ({ territory: t })),
       storefronts,
@@ -620,13 +653,16 @@ export async function appStability(ctx: OpsContext, p: AppStabilityParams) {
   const r = await resolveApp(ctx, p, { days: 28, limit: 100 });
   const groupBy = p.groupBy ?? 'date';
   if (groupBy !== 'date' && groupBy !== 'version') throw new SearchkeepError('bad_request', 'groupBy must be "date" or "version".');
-  const rows = await ctx.store.queryAppVitals({
+  // The trend has every day of the range for each store.
+  const limit = groupBy === 'date' ? seriesLimit(p.limit, r.range, storesOf(r.app, r.store).length) : r.limit;
+  const found = await ctx.store.queryAppVitals({
     appId: r.app.id,
     ...(r.store ? { store: r.store } : {}),
     range: r.range,
     groupBy,
-    limit: r.limit,
+    limit: limit + 1,
   });
+  const rows = found.slice(0, limit);
   const totals = await ctx.store.queryAppVitals({
     appId: r.app.id,
     ...(r.store ? { store: r.store } : {}),
@@ -660,6 +696,7 @@ export async function appStability(ctx: OpsContext, p: AppStabilityParams) {
   const notes = [
     "Google Play rates are shares of daily users (Play Developer Reporting API); Google flags apps above 1.09% user-perceived crash rate or 0.47% user-perceived ANR rate; Google Play crash and ANR counts come from the Play Console's monthly crash files (3-7 days late). App Store crashes are those that made a crash log (App Crashes); crashesExpanded counts every crash on device (App Crashes Expanded, iOS and iPadOS 17.4 and later, up to 8 days late). Both count only people who share analytics with developers; crashing devices are summed across device models and OS versions, an upper bound.",
   ];
+  if (found.length > limit) notes.push(cutNote(limit));
   for (const s of summary) {
     if (s.store === 'apple' && s.crashes === null && (s.crashesExpanded ?? null) === null) {
       const read = await ctx.store.getMeta(syncKeys.ascInstance(r.app.id, 'crashes'));
@@ -750,6 +787,7 @@ export async function appBreakdown(ctx: OpsContext, p: AppBreakdownParams) {
       crashesPerSession: x.sessions > 0 && x.crashes > 0 ? round(x.crashes / x.sessions, 4) : null,
     })),
     notes: [
+      ...(rows.length > r.limit ? [cutNote(r.limit)] : []),
       `Per ${dimension.replace('_', ' ')}: Google Play installs, uninstalls, active devices (on the last day), ratings (the daily average averaged over days, and the last total average), crashes and ANRs from the Play Console's files; App Store sessions (people who share analytics, at least five per value) and crash counts. At most ${BREAKDOWN_VALUES_PER_DAY} values a day are kept; the rest are summed into "Other".`,
     ],
   };
@@ -781,6 +819,9 @@ type AppleEventName =
   | 'enteredBillingIssue'
   | 'recoveredFromBillingIssue';
 type AppleStateName = 'activeSubscriptions' | 'freeTrials' | 'paidOffers' | 'paidPlans' | 'gracePeriod' | 'billingRetry' | 'suspended';
+
+/** Most subscription metric rows read at once: about 30 metrics a day over four years. */
+const MAX_METRIC_ROWS = 50_000;
 
 /** App Store subscription event sub types and groupings (slugs) summed into each summary figure. */
 const APPLE_EVENTS: Record<AppleEventName, MetricMatch> = {
@@ -876,7 +917,7 @@ async function playSubscriptions(ctx: OpsContext, r: ResolvedApp, p: AppSubscrip
     ctx.store.queryAppSubscriptions({ ...q, range: prev, dimensions: [] }),
     ctx.store.queryAppSubscriptions({ ...q, range: r.range, dimensions: ['product'], limit: r.limit }),
     ctx.store.queryAppSubscriptions({ ...q, range: r.range, dimensions: ['territory'], limit: r.limit }),
-    ctx.store.queryAppSubscriptions({ ...q, range: r.range, dimensions: ['date'], limit: 1000 }),
+    ctx.store.queryAppSubscriptions({ ...q, range: r.range, dimensions: ['date'], limit: MAX_SERIES_ROWS }),
   ]);
   const none = { newSubscriptions: 0, canceledSubscriptions: 0, activeSubscriptions: 0 };
   const total = (x: (typeof current)[number] | undefined) => {
@@ -902,9 +943,9 @@ async function appleSubscriptions(ctx: OpsContext, r: ResolvedApp, p: AppSubscri
   };
   const md = ['metric', 'metricGroup'] as const;
   const ev = (range: DateRange, extra: Array<'date' | 'product' | 'offerType' | 'territory' | 'source'> = []) =>
-    ctx.store.queryAppSubscriptionMetrics({ ...q, kind: 'event', range, dimensions: [...extra, ...md], limit: 10000 });
+    ctx.store.queryAppSubscriptionMetrics({ ...q, kind: 'event', range, dimensions: [...extra, ...md], limit: MAX_METRIC_ROWS });
   const st = (range: DateRange, extra: Array<'date' | 'product' | 'offerType' | 'territory'> = []) =>
-    ctx.store.queryAppSubscriptionMetrics({ ...q, kind: 'state', range, dimensions: [...extra, ...md], limit: 10000 });
+    ctx.store.queryAppSubscriptionMetrics({ ...q, kind: 'state', range, dimensions: [...extra, ...md], limit: MAX_METRIC_ROWS });
   const [evCur, evPrev, stCur, stPrev, evDays, stDays, evProd, stProd, evOffer, stOffer, evTerr, stTerr, evSrc] = await Promise.all([
     ev(r.range),
     ev(prev),
@@ -1033,6 +1074,8 @@ export interface AppRevenueParams extends Omit<AppParams, 'store'> {
   territory?: string;
 }
 
+/** Refund rows listed, newest first. */
+const MAX_REFUNDS = 100;
 const REVENUE_GROUPS = ['date', 'product', 'territory', 'type'] as const;
 const money = (cents: number) => round(cents / 100, 2);
 
@@ -1054,12 +1097,19 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
 
   // Analytics Reports (USD estimate).
   const aq = { appId: r.app.id, ...(product ? { product } : {}), ...(territory ? { territory } : {}) };
+  const rowLimit = groupBy.includes('date') ? 5000 : r.limit;
   const aDims = groupBy.map((g) => (g === 'type' ? 'purchaseType' : g)) as Array<'date' | 'product' | 'territory' | 'purchaseType'>;
   const [aCur, aPrev, aRows, aRefunds] = await Promise.all([
     ctx.store.queryAppProducts({ ...aq, range: r.range, dimensions: [] }),
     ctx.store.queryAppProducts({ ...aq, range: prev, dimensions: [] }),
-    ctx.store.queryAppProducts({ ...aq, range: r.range, dimensions: aDims, limit: groupBy.includes('date') ? 5000 : r.limit }),
-    ctx.store.queryAppProducts({ ...aq, range: r.range, dimensions: ['date', 'product', 'territory'], limit: 5000 }),
+    ctx.store.queryAppProducts({ ...aq, range: r.range, dimensions: aDims, limit: rowLimit + 1 }),
+    ctx.store.queryAppProducts({
+      ...aq,
+      range: r.range,
+      dimensions: ['date', 'product', 'territory'],
+      refundsOnly: true,
+      limit: MAX_REFUNDS + 1,
+    }),
   ]);
   const aOut = (x: (typeof aCur)[number] | undefined) => ({
     purchases: x?.purchases ?? 0,
@@ -1072,7 +1122,7 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
     currency: 'USD',
     current: aOut(aCur[0]),
     previous: aOut(aPrev[0]),
-    rows: aRows.map((x) => ({
+    rows: aRows.slice(0, rowLimit).map((x) => ({
       ...(x.date ? { date: x.date } : {}),
       ...(x.product !== undefined ? { product: x.product } : {}),
       ...(x.purchaseType !== undefined ? { type: x.purchaseType } : {}),
@@ -1090,9 +1140,15 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
   const [sCur, sPrev, sRows, sSubs, sRefunds] = await Promise.all([
     ctx.store.queryAppSales({ ...sq, range: r.range, dimensions: ['proceedsCurrency'] }),
     ctx.store.queryAppSales({ ...sq, range: prev, dimensions: ['proceedsCurrency'] }),
-    ctx.store.queryAppSales({ ...sq, range: r.range, dimensions: sDims, limit: groupBy.includes('date') ? 5000 : r.limit }),
+    ctx.store.queryAppSales({ ...sq, range: r.range, dimensions: sDims, limit: rowLimit + 1 }),
     ctx.store.queryAppSales({ ...sq, range: r.range, dimensions: ['subscription', 'proceedsCurrency'] }),
-    ctx.store.queryAppSales({ ...sq, range: r.range, dimensions: ['date', 'sku', 'title', 'territory', 'proceedsCurrency'], limit: 5000 }),
+    ctx.store.queryAppSales({
+      ...sq,
+      range: r.range,
+      dimensions: ['date', 'sku', 'title', 'territory', 'proceedsCurrency'],
+      refundsOnly: true,
+      limit: MAX_REFUNDS + 1,
+    }),
   ]);
   const sOut = (x: (typeof sCur)[number] | undefined) => ({
     units: x?.units ?? 0,
@@ -1116,7 +1172,7 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
               renewalProceeds: money(sub('renewal')),
             };
           }),
-          rows: sRows.map((x) => ({
+          rows: sRows.slice(0, rowLimit).map((x) => ({
             ...(x.date ? { date: x.date } : {}),
             ...(x.sku !== undefined ? { sku: x.sku, title: x.title ?? '' } : {}),
             ...(x.productType !== undefined ? { type: x.productType } : {}),
@@ -1128,33 +1184,28 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
       : null;
 
   // Refunds per day and product, newest first: answers "which product was refunded that day".
-  const refunds = [
-    ...aRefunds
-      .filter((x) => x.refunds > 0 || x.refundProceedsCents > 0)
-      .map((x) => ({
-        source: 'analytics' as const,
-        date: x.date!,
-        product: x.product!,
-        territory: x.territory!,
-        refunds: x.refunds,
-        refundedProceeds: money(x.refundProceedsCents),
-        currency: 'USD',
-      })),
-    ...sRefunds
-      .filter((x) => x.refundUnits > 0)
-      .map((x) => ({
-        source: 'sales' as const,
-        date: x.date!,
-        product: x.title || x.sku!,
-        sku: x.sku!,
-        territory: x.territory!,
-        refunds: x.refundUnits,
-        refundedProceeds: money(x.refundProceedsCents),
-        currency: x.proceedsCurrency!,
-      })),
-  ]
-    .sort((a, b) => b.date.localeCompare(a.date) || b.refundedProceeds - a.refundedProceeds)
-    .slice(0, 100);
+  const allRefunds = [
+    ...aRefunds.map((x) => ({
+      source: 'analytics' as const,
+      date: x.date!,
+      product: x.product!,
+      territory: x.territory!,
+      refunds: x.refunds,
+      refundedProceeds: money(x.refundProceedsCents),
+      currency: 'USD',
+    })),
+    ...sRefunds.map((x) => ({
+      source: 'sales' as const,
+      date: x.date!,
+      product: x.title || x.sku!,
+      sku: x.sku!,
+      territory: x.territory!,
+      refunds: x.refundUnits,
+      refundedProceeds: money(x.refundProceedsCents),
+      currency: x.proceedsCurrency!,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.refundedProceeds - a.refundedProceeds);
+  const refunds = allRefunds.slice(0, MAX_REFUNDS);
 
   const notes = [
     "analytics: Apple's App Store Purchases report per product (Content Name: the in-app purchase's reference name, or the app for paid apps), in USD estimated by Apple, attributed to the day of purchase or refund; refunds are kept apart (refunds, refundedProceeds) and proceeds are net of them.",
@@ -1168,6 +1219,13 @@ export async function appRevenue(ctx: OpsContext, p: AppRevenueParams) {
       'sales: not configured. Set the ASC_VENDOR_NUMBER secret (App Store Connect → Payments and Financial Reports, the number next to your legal entity name) for exact revenue per product in local currencies, prices, and new versus renewal subscription proceeds; the existing Sales and Reports key can read it.',
     );
   if (!aCur.length && !sCur.length) notes.push('No App Store revenue in this range.');
+  if (aRows.length > rowLimit || sRows.length > rowLimit)
+    notes.push(
+      groupBy.includes('date')
+        ? `Only the first ${rowLimit} rows are returned, oldest first; choose a shorter range for the newest days.`
+        : cutNote(rowLimit),
+    );
+  if (allRefunds.length > MAX_REFUNDS) notes.push(`Only the newest ${MAX_REFUNDS} refund rows are listed; the totals count all.`);
   return { app: r.app.id, range: r.range, previousRange: prev, groupBy, analytics, sales, refunds, notes };
 }
 
@@ -1211,6 +1269,8 @@ export async function appChanges(ctx: OpsContext, p: AppChangesParams) {
   const notes = [
     'Changes are found by comparing daily snapshots, so a change is dated the day it was first seen (up to a day late) and changes before the first snapshot are not known. Long texts are cut at 1,500 characters. Version fields: live (the version on sale), live_phased_release, next, next_state, next_release_type, next_earliest_release.',
   ];
+  if (rows.length > r.limit)
+    notes.push(`Only the newest ${r.limit} changes are listed (limit); raise limit or narrow the filters for more.`);
   const stores = storesOf(r.app, r.store);
   const status = await Promise.all(
     stores.map(
@@ -1397,6 +1457,11 @@ export async function replyReview(ctx: OpsContext, p: ReplyReviewParams) {
     const token = crypto.randomUUID();
     const expiresAt = new Date(now.getTime() + REPLY_TTL_MS).toISOString();
     const pending: PendingReply = { appId: app.id, store: p.store, reviewId: review.id, text, expiresAt };
+    // Previews that were never confirmed.
+    for (const [key, value] of Object.entries(await ctx.store.listMeta(syncKeys.pendingReply('')))) {
+      const old = parseJson<PendingReply>(value);
+      if (!old || Date.parse(old.expiresAt) < now.getTime()) await ctx.store.deleteMeta(key);
+    }
     await ctx.store.setMeta(syncKeys.pendingReply(token), JSON.stringify(pending));
     return {
       status: 'preview' as const,
@@ -1442,6 +1507,9 @@ export async function replyReview(ctx: OpsContext, p: ReplyReviewParams) {
   };
 }
 
+/** Framework Usage rows added up per request; a day has one per combination of dimensions. */
+const MAX_FRAMEWORK_ROWS = 20_000;
+
 export interface AppFrameworkParams extends Omit<AppParams, 'store'> {
   /** The report's name as configured for the app, e.g. `Notification Summary Engagement`. */
   report: string;
@@ -1466,7 +1534,11 @@ export async function appFrameworkReport(ctx: OpsContext, p: AppFrameworkParams)
         ? `${r.app.name} keeps these Framework Usage reports: ${chosen.join(', ')}. Add others in Settings → Apps (frameworkReports).`
         : `${r.app.name} keeps no Framework Usage reports. Add their names in Settings → Apps (frameworkReports), e.g. "Notification Summary Engagement"; they come with the App Store reports already started.`,
     );
-  const rows = await ctx.store.queryAppFramework(r.app.id, slug(name), r.range);
+  const fetched = await ctx.store.queryAppFramework(r.app.id, slug(name), r.range, MAX_FRAMEWORK_ROWS + 1);
+  const cut = fetched.length > MAX_FRAMEWORK_ROWS;
+  // The newest rows are read, so the oldest day may be cut in the middle: it is left out.
+  const whole = cut ? fetched.filter((x) => x.date > fetched[0]!.date) : fetched;
+  const rows = whole.length ? whole : fetched;
   const dims = [...new Set(rows.flatMap((x) => Object.keys(x.dims)))].sort();
   const metrics = [...new Set(rows.flatMap((x) => Object.keys(x.metrics)))].sort();
   const pick = (want: string) => (want.trim().toLowerCase() === 'date' ? 'date' : dims.find((d) => d === want.trim().toLowerCase()));
@@ -1511,6 +1583,13 @@ export async function appFrameworkReport(ctx: OpsContext, p: AppFrameworkParams)
     notes.push(
       "No rows in this range. A report added to the app is picked up with the next listing of the App Store reports (within a week), history through the monthly snapshot; small apps often stay below Apple's five-device threshold.",
     );
+  if (cut)
+    notes.push(
+      `This report has more than ${MAX_FRAMEWORK_ROWS} rows in the range: only ${rows[0]!.date} and later are counted. Choose a shorter range for exact totals.`,
+    );
+  const rowLimit =
+    groupBy.length === 1 && groupBy[0] === 'date' ? seriesLimit(p.limit, r.range) : groupBy.includes('date') ? 1000 : r.limit;
+  if (out.length > rowLimit) notes.push(cutNote(rowLimit));
   return {
     app: r.app.id,
     report: name,
@@ -1518,7 +1597,7 @@ export async function appFrameworkReport(ctx: OpsContext, p: AppFrameworkParams)
     dimensions: dims,
     metrics,
     groupBy,
-    rows: out.slice(0, groupBy.includes('date') ? 1000 : r.limit),
+    rows: out.slice(0, rowLimit),
     notes,
   };
 }

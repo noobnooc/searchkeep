@@ -81,7 +81,8 @@
           pageContains: standalone ? undefined : pg.value,
           country: segments ? cc.value : undefined,
           device: segments ? device : undefined,
-          limit: isTime ? 500 : limit,
+          // Without a limit, a series has every day, week or month of the range.
+          limit: isTime ? undefined : limit,
           ...serverOrder,
         })
       : null,

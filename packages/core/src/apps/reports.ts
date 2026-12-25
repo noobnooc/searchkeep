@@ -129,6 +129,17 @@ function keep<T extends { date: IsoDate }>(rows: Iterable<T>, before?: IsoDate |
   return out;
 }
 
+/** Rows per day, days in the order they first appear. */
+function groupByDay<T extends { date: IsoDate }>(rows: Iterable<T>): Map<IsoDate, T[]> {
+  const out = new Map<IsoDate, T[]>();
+  for (const r of rows) {
+    const day = out.get(r.date);
+    if (day) day.push(r);
+    else out.set(r.date, [r]);
+  }
+  return out;
+}
+
 const datesOf = (rows: Array<{ date: IsoDate }>) => [...new Set(rows.map((r) => r.date))].sort();
 const oldestOf = (rows: Array<{ date: IsoDate }>) => (rows.length ? datesOf(rows)[0]! : null);
 /** The days a report covers (every row with a date, also the rows a collector does not keep), before `before`. */
@@ -358,8 +369,7 @@ class BreakdownCollector implements ReportCollector {
   async write(store: Store, appId: string, before?: IsoDate | null): Promise<WriteResult> {
     const dates = coveredDays(this.days, before);
     if (dates.length === 0) return { written: 0, oldest: null };
-    const byDay = new Map<IsoDate, AppBreakdownInput[]>();
-    for (const r of keep(this.rows.values(), before)) byDay.set(r.date, [...(byDay.get(r.date) ?? []), r]);
+    const byDay = groupByDay(keep(this.rows.values(), before));
     const rows: AppBreakdownInput[] = [];
     const weight = (r: AppBreakdownInput) => COUNTED.reduce((t, m) => t + ((r[m] as number | undefined) ?? 0), 0);
     const kept = new Map<IsoDate, Set<string>>();
@@ -843,10 +853,8 @@ export function frameworkCollector(report: string): ReportCollector {
       if (dates.length === 0) return { written: 0, oldest: null };
       const weight = (r: AppFrameworkInput) => Object.values(r.metrics)[0] ?? 0;
       const out: AppFrameworkInput[] = [];
-      for (const date of dates) {
-        const list = keep(rows.values(), before)
-          .filter((r) => r.date === date)
-          .sort((a, b) => weight(b) - weight(a));
+      for (const [date, list] of groupByDay(keep(rows.values(), before))) {
+        list.sort((a, b) => weight(b) - weight(a));
         out.push(...list.slice(0, FRAMEWORK_VALUES_PER_DAY));
         const rest = list.slice(FRAMEWORK_VALUES_PER_DAY);
         if (rest.length) {
@@ -1019,6 +1027,15 @@ export function playRatingsCollector(overall = false): ReportCollector {
   };
 }
 
+/** A review id from a link; one that is not valid percent-encoding is kept as written. */
+function decodeId(id: string): string {
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
+}
+
 /** 32-bit FNV-1a, for ids of reviews that come without one. */
 export function shortHash(text: string): string {
   let h = 0x811c9dc5;
@@ -1049,7 +1066,7 @@ export function playReviewsCollector(): ReportCollector {
       const link = col(row, 'review link');
       const linkId = /reviewid=([^&\s]+)/i.exec(link)?.[1];
       const submitted = col(row, 'review submit millis since epoch', 'review submit date and time');
-      const id = linkId ? decodeURIComponent(linkId).slice(0, 200) : `h${shortHash(`${submitted}|${body}`)}`;
+      const id = linkId ? decodeId(linkId).slice(0, 200) : `h${shortHash(`${submitted}|${body}`)}`;
       rows.set(id, {
         id,
         createdAt: at.toISOString(),

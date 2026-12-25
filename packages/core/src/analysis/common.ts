@@ -1,11 +1,12 @@
 import { findSite, SearchkeepError, type SearchkeepConfig } from '../config.js';
-import { addDays, assertRange, isIsoDate, toIsoDate, weekStart } from '../dates.js';
+import { addDays, assertRange, isIsoDate, rangeLength, toIsoDate, weekStart } from '../dates.js';
 import type { Store } from '../store.js';
 import {
   GSC_SEARCH_TYPES,
   type BrandFilter,
   type DateRange,
   type GscSearchType,
+  type IsoDate,
   type Metrics,
   type SearchSource,
   type SiteConfig,
@@ -47,9 +48,51 @@ export interface Resolved {
 
 export const MAX_LIMIT = 500;
 
+/** The longest window `days` can ask for. */
+export const MAX_DAYS = 3660;
+
+/** Most rows a time series returns: one per day of the longest window. */
+export const MAX_SERIES_ROWS = MAX_DAYS;
+
 export function clampLimit(limit: number | undefined, fallback: number, max = MAX_LIMIT): number {
   if (limit === undefined || !Number.isFinite(limit)) return fallback;
   return Math.max(1, Math.min(max, Math.floor(limit)));
+}
+
+/** Window length in days: whole, at least 1 and at most `MAX_DAYS`. */
+export function clampDays(days: number | undefined, fallback: number): number {
+  return clampLimit(days, fallback, MAX_DAYS);
+}
+
+/**
+ * Rows of a result grouped only by time: every period of the range unless a limit is given. They
+ * are ordered oldest first, so the default limit of other groupings would cut the newest ones.
+ * `perDay` is how many rows a day can have (one per store, for example).
+ */
+export function seriesLimit(limit: number | undefined, range: DateRange, perDay = 1): number {
+  const max = MAX_SERIES_ROWS * perDay;
+  return clampLimit(limit, Math.min(rangeLength(range) * perDay, max), max);
+}
+
+/** Note for a list its limit cut. */
+export const cutNote = (limit: number) =>
+  `Only the first ${limit} rows are returned (limit); more match. Narrow the filters or raise limit.`;
+
+/** The dates a request asks for: `start` and `end`, or the last `days` days up to `end` (or the newest day). */
+export async function resolveRange(
+  p: Pick<CommonParams, 'start' | 'end' | 'days'>,
+  newest: () => Promise<IsoDate> | IsoDate,
+  defaultDays = 28,
+): Promise<DateRange> {
+  if (p.end !== undefined && !isIsoDate(p.end)) throw new SearchkeepError('bad_request', 'end must be YYYY-MM-DD.');
+  if (p.start !== undefined && !isIsoDate(p.start)) throw new SearchkeepError('bad_request', 'start must be YYYY-MM-DD.');
+  const end = p.end ?? (await newest());
+  const start = p.start ?? addDays(end, -(clampDays(p.days, defaultDays) - 1));
+  try {
+    return assertRange({ start, end });
+  } catch (e) {
+    throw new SearchkeepError('bad_request', (e as Error).message);
+  }
 }
 
 export async function resolve(ctx: AnalysisContext, p: CommonParams, defaults: { days?: number; limit?: number } = {}): Promise<Resolved> {
@@ -66,27 +109,11 @@ export async function resolve(ctx: AnalysisContext, p: CommonParams, defaults: {
     notes.push(`The ${searchType} search type is not synced (GSC_SEARCH_TYPES), so there is no data for it.`);
   }
   const now = ctx.now ? ctx.now() : new Date();
-  let end: string;
-  if (p.end !== undefined) {
-    if (!isIsoDate(p.end)) throw new SearchkeepError('bad_request', 'end must be YYYY-MM-DD.');
-    end = p.end;
-  } else {
-    end = (await ctx.store.latestDate(site.id, source)) ?? toIsoDate(new Date(now.getTime() - 86_400_000));
-  }
-  let start: string;
-  if (p.start !== undefined) {
-    if (!isIsoDate(p.start)) throw new SearchkeepError('bad_request', 'start must be YYYY-MM-DD.');
-    start = p.start;
-  } else {
-    const days = Math.max(1, Math.min(3660, Math.floor(p.days ?? defaults.days ?? 28)));
-    start = addDays(end, -(days - 1));
-  }
-  let range: DateRange;
-  try {
-    range = assertRange({ start, end });
-  } catch (e) {
-    throw new SearchkeepError('bad_request', (e as Error).message);
-  }
+  let range = await resolveRange(
+    p,
+    async () => (await ctx.store.latestDate(site.id, source)) ?? toIsoDate(new Date(now.getTime() - 86_400_000)),
+    defaults.days,
+  );
   if (source === 'bing') {
     // Bing reports weekly buckets; align to whole weeks so comparisons are fair.
     range = { start: weekStart(range.start), end: addDays(weekStart(range.end), 6) };

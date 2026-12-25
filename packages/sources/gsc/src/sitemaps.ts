@@ -4,7 +4,15 @@
  * sitemaps, and plain-text sitemaps list one URL per line. Gzipped files are
  * unpacked with DecompressionStream. Reads at most `maxBytes` per file.
  */
-import { API_TIMEOUT_MS, networkError, readCapped, SourceError, type SitemapContents, type SitemapReader } from '@searchkeep/core';
+import {
+  API_TIMEOUT_MS,
+  decodeEntities,
+  networkError,
+  readCapped,
+  SourceError,
+  type SitemapContents,
+  type SitemapReader,
+} from '@searchkeep/core';
 
 export interface SitemapReaderOptions {
   fetch?: typeof fetch;
@@ -13,17 +21,6 @@ export interface SitemapReaderOptions {
 }
 
 const DEFAULT_MAX_BYTES = 5_000_000;
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function decodeXml(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e: string) => {
-    const k = e.toLowerCase();
-    if (k.startsWith('#x')) return String.fromCodePoint(Number.parseInt(k.slice(2), 16));
-    if (k.startsWith('#')) return String.fromCodePoint(Number.parseInt(k.slice(1), 10));
-    return ENTITIES[k] ?? m;
-  });
-}
 
 /**
  * Page URLs and child sitemaps of one sitemap file. Only `<loc>` elements count:
@@ -44,7 +41,7 @@ export function parseSitemap(text: string): SitemapContents {
   const isIndex = /<(?:[\w-]+:)?sitemapindex[\s>]/i.test(t);
   const locs: string[] = [];
   for (const m of t.matchAll(/<loc>\s*(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?\s*<\/loc>/gi)) {
-    const url = decodeXml(m[1]!.trim());
+    const url = decodeEntities(m[1]!.trim());
     if (isUrl(url)) locs.push(url);
   }
   return isIndex ? { urls: [], sitemaps: locs } : { urls: locs, sitemaps: [] };

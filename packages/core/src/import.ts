@@ -1,14 +1,18 @@
 import { isIsoDate, toIsoDate } from './dates.js';
+import { detectDelimiter } from './delimited.js';
 import type { AiCitationInput } from './types.js';
 import { normalizePage } from './url.js';
 
-/** Minimal RFC 4180 CSV parser (quotes, escaped quotes, CRLF). */
+/** Minimal RFC 4180 CSV parser (quotes, escaped quotes, CRLF); the separator is read from the first line. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
   let quoted = false;
   const src = text.replace(/^﻿/, '');
+  // One separator per file: a comma in a semicolon-separated file belongs to the value.
+  const header = src.trimStart().split(/[\r\n]/, 1)[0]!;
+  const delimiter = detectDelimiter(header.replace(/"[^"]*"/g, ''));
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]!;
     if (quoted) {
@@ -19,7 +23,7 @@ export function parseCsv(text: string): string[][] {
         } else quoted = false;
       } else field += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',' || ch === '\t' || ch === ';') {
+    else if (ch === delimiter) {
       row.push(field);
       field = '';
     } else if (ch === '\n' || ch === '\r') {

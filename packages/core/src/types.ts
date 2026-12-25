@@ -955,6 +955,8 @@ export interface AppProductQuery {
   dimensions: AppProductDimension[];
   product?: string;
   territory?: string;
+  /** Only rows with refunds, newest first (otherwise oldest first when grouped by date). */
+  refundsOnly?: boolean;
   limit?: number;
 }
 
@@ -1010,6 +1012,8 @@ export interface AppSalesQuery {
   dimensions: AppSalesDimension[];
   sku?: string;
   territory?: string;
+  /** Only rows with refunds, newest first (otherwise oldest first when grouped by date). */
+  refundsOnly?: boolean;
   limit?: number;
 }
 

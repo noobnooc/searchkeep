@@ -41,6 +41,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `pnpm test` runs the store tests about 2.5 times as fast: they share local databases instead of
+  starting one per test, and the site, app and long-range tests run in parallel.
 - The website's MCP reference lists `includeVolumePurchases` of `app_performance`, marks the required
   parameters of `app_framework_report` and `reply_review` as required, says that `compare_periods`
   derives a missing end of the comparison period, and no longer calls `submit_sitemap` the only tool
@@ -585,6 +587,35 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Fixed
 
+- Long date ranges show their newest days. The dashboard's daily charts and tables stopped at a row
+  limit counted from the oldest day, so "All time" and long ranges silently ended too early: Search
+  performance and AI referrals after 500 days, the overview trend after 800 days (previous period
+  included), Stability after about 8 months for an app on both stores, AI crawlers after about 4
+  months. Over MCP, `ai_crawlers`, `search_crawlers`, `ai_referrals`, `app_performance` and
+  `app_stability` grouped by date returned only the oldest 50 or 100 days; they now return every
+  period of the range by default, as `query_performance` does, accept a `limit` of up to 3,660, and
+  say in a note when a limit cut rows.
+- `ai_crawlers` and `search_crawlers` count every request in `totalRequests`; it was the sum of the
+  rows returned, so it was too low, and the shares on the AI crawlers page too high, when a list was
+  cut. The overview's AI crawler total counted only the ten busiest crawlers.
+- `app_reviews` shows the current Google Play rating of an app rated in many countries. The daily
+  ratings per country filled the row limit before the newest days, so the rating shown was weeks old.
+- `app_revenue` lists the newest refunds of an app with many sales; they were looked for only in the
+  oldest 5,000 rows of the range. `app_subscriptions` has the newest days of a trend longer than
+  about 11 months.
+- `app_performance` no longer flags the first days of a newly connected app, or of a metric that only
+  began to be reported, as anomalies. Days before the first stored one counted as zero; a day is now
+  judged only with at least 14 days of history before it, and compared with the days there are.
+- Importing AI citations reads the separator from the header row, so a comma inside a value of a
+  semicolon-separated file no longer splits it into two columns, and an invalid `date` is refused.
+- `/api/web-vitals` and the `technical` tool refuse invalid dates instead of returning an empty or
+  failed result, and a negative `limit` no longer means no limit.
+- An impossible character reference (such as `&#x110000;`) in a sitemap or home page no longer makes
+  the whole sitemap or the site's icon fail, and neither does a malformed review link in a Google
+  Play reviews file.
+- The last two date labels under a chart no longer overlap.
+- The daily write budget counts what a sync pass wrote before it failed. Unchanged App Store product
+  page rows are no longer written again.
 - `db:check` detects schema changes without a migration again. drizzle-kit could not read the
   temporary copy of the migrations but still exited with success, so the check always passed. The
   checks that merged migrations are never edited, and that new ones apply on an existing database,

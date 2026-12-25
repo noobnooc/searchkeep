@@ -197,6 +197,10 @@ describe('sitemaps', () => {
         <url><loc>not a url</loc></url>
       </urlset>`;
     expect(parseSitemap(urlset)).toEqual({ urls: ['https://acme.com/a?x=1&y=2', 'https://acme.com/b'], sitemaps: [] });
+    // A reference outside Unicode does not cost the whole file.
+    expect(
+      parseSitemap('<urlset><url><loc>https://acme.com/&#x110000;</loc></url><url><loc>https://acme.com/c</loc></url></urlset>').urls,
+    ).toContain('https://acme.com/c');
     const index = '<sitemapindex><sitemap><loc>https://acme.com/s1.xml</loc></sitemap></sitemapindex>';
     expect(parseSitemap(index)).toEqual({ urls: [], sitemaps: ['https://acme.com/s1.xml'] });
     expect(parseSitemap('https://acme.com/\nhttps://acme.com/c\n# comment\n')).toEqual({

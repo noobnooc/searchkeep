@@ -62,6 +62,12 @@ const searchType: ToolParam = {
   description:
     'Search Console search type: `web` (default), `image`, `video`, `news` (the News tab in Search), `discover`, `googleNews` or `webMultimodal` (Google Lens, Circle to Search and image uploads). Discover, Google News and multimodal search report pages only, without queries or positions. GSC only.',
 };
+/** Limit of the tools that can return a daily series: every period of the range by default. */
+const seriesLimit = (by: string): ToolParam => ({
+  name: 'limit',
+  type: 'number',
+  description: `Maximum rows returned. Defaults to 50 (at most 500); grouped only by ${by}, every period of the range (at most 3,660). A note says when the limit cut rows.`,
+});
 const crawlerParams = (example: string): ToolParam[] => [
   site,
   start,
@@ -74,7 +80,7 @@ const crawlerParams = (example: string): ToolParam[] => [
   },
   { name: 'crawler', type: 'string', description: `Only this crawler, e.g. \`${example}\`.` },
   { name: 'pathContains', type: 'string', description: 'Case-insensitive substring filter on the path.' },
-  limit(50),
+  seriesLimit('`date`'),
 ];
 const brand: ToolParam = {
   name: 'brand',
@@ -160,12 +166,7 @@ export const TOOLS: Tool[] = [
         type: '"asc" | "desc"',
         description: 'Sort direction. Defaults to `asc` for a single time dimension, otherwise `desc`.',
       },
-      {
-        name: 'limit',
-        type: 'number',
-        description:
-          'Maximum rows returned. Defaults to 50 (at most 500); grouped only by `date`, `week` or `month`, every period of the range (at most 3,660). A note says when the limit cut rows.',
-      },
+      seriesLimit('`date`, `week` or `month`'),
     ],
     example: 'Top non-brand queries for /pricing over the last 90 days, by week.',
   },
@@ -354,7 +355,7 @@ export const TOOLS: Tool[] = [
         type: 'Array<"refererHost" | "path" | "date">',
         description: 'Up to three group-by dimensions. Defaults to `["refererHost"]` (per assistant).',
       },
-      limit(50),
+      seriesLimit('`date`'),
     ],
     example: 'Which AI assistants send us visitors, and to which pages?',
   },
@@ -533,7 +534,7 @@ export const TOOLS: Tool[] = [
         type: 'boolean',
         description: 'Count institutional purchases (bulk licenses) in the totals, trends and rates. Default `false`.',
       },
-      limit(50),
+      seriesLimit('`date`, `week` or `month` (and `store`)'),
     ],
     example: 'How did App Store search conversion change this month, by territory?',
   },
@@ -588,7 +589,11 @@ export const TOOLS: Tool[] = [
       end,
       days(28),
       { name: 'groupBy', type: '"date" | "version"', description: 'Defaults to `date`.' },
-      limit(100),
+      {
+        name: 'limit',
+        type: 'number',
+        description: 'Maximum rows returned. By `date`, every day of the range by default; by `version`, 100 (at most 500).',
+      },
     ],
     example: 'Did the last Android release raise the crash rate?',
   },

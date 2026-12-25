@@ -33,6 +33,9 @@ import { aiCrawlers, geoFunnel, searchCrawlers } from '../analysis/geo.js';
 import { indexCoverage, listSites, setupStatus } from '../analysis/ops.js';
 import { evaluateReadiness } from '../auth/readiness.js';
 import { appContract } from './app-contract.js';
+import { rangeContract } from './range-contract.js';
+
+export { appContract, rangeContract };
 
 const SITE = {
   id: 'acme',
@@ -72,7 +75,14 @@ function config(extra: Record<string, string> = {}, sites: object[] = [SITE]): S
   });
 }
 
+/** Every contract test. The parts are exported too, so an implementation can run them in parallel files. */
 export function storeContract(name: string, makeStore: () => Promise<Store>): void {
+  siteContract(name, makeStore);
+  appContract(name, makeStore);
+  rangeContract(name, makeStore);
+}
+
+export function siteContract(name: string, makeStore: () => Promise<Store>): void {
   describe(`Store contract: ${name}`, () => {
     let store: Store;
     beforeEach(async () => {
@@ -1022,6 +1032,9 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
 
       it('counts what the database bills against the daily write budget', async () => {
         const cfg = config({ SYNC_MAX_CALLS_PER_RUN: '900', GSC_BACKFILL_MONTHS: '1' });
+        // Counters of earlier days are dropped by the first pass of a day.
+        await store.setMeta(syncKeys.writes('2026-10-18'), '5');
+        await store.setMeta(syncKeys.writes('2026-10-19'), '7');
         const billedBefore = store.billedRowsWritten?.();
         const run = await sync(store, { config: cfg, clients: clients(), trigger: 'manual', now: NOW, timeBudgetMs: 60_000 });
         const counted = Number(await store.getMeta(syncKeys.writes('2026-10-20')));
@@ -1032,6 +1045,26 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
           expect(counted).toBeGreaterThan(run.rowsWritten);
           expect(counted).toBeLessThanOrEqual(store.billedRowsWritten!() - billedBefore);
         }
+        expect(Object.keys(await store.listMeta(syncKeys.writes('')))).toEqual([syncKeys.writes('2026-10-20')]);
+      });
+
+      it('counts the writes of a pass that fails halfway', async () => {
+        const cfg = config({ GSC_BACKFILL_MONTHS: '1' });
+        let started = 0;
+        const failing = new Proxy(store, {
+          get(target, prop) {
+            if (prop === 'setMeta')
+              return async (key: string, value: string) => {
+                if (key === 'sync:inflight' && ++started > 3) throw new Error('boom');
+                await target.setMeta(key, value);
+              };
+            const v = Reflect.get(target, prop, target) as unknown;
+            return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+          },
+        });
+        await expect(sync(failing, { config: cfg, clients: clients(), trigger: 'manual', now: NOW })).rejects.toThrow('boom');
+        expect(Number(await store.getMeta(syncKeys.writes('2026-10-20')))).toBeGreaterThan(0);
+        expect((await store.listSyncRuns(1))[0]).toMatchObject({ status: 'error', message: 'boom' });
       });
 
       it('leaves history and brand flags for the next day once the write budget is spent', async () => {
@@ -2168,5 +2201,4 @@ export function storeContract(name: string, makeStore: () => Promise<Store>): vo
       });
     });
   });
-  appContract(name, makeStore);
 }
