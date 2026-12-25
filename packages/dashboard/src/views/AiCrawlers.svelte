@@ -9,11 +9,13 @@
   import Pill from '../components/Pill.svelte';
   import SegmentBar from '../components/SegmentBar.svelte';
   import Segmented from '../components/Segmented.svelte';
+  import ShareButton from '../components/ShareButton.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StackedBars, { type StackKey } from '../components/StackedBars.svelte';
   import { apiUrl } from '../lib/api';
   import { eachDay, int, percent, rangeLabel, shortDate } from '../lib/format';
   import { resource } from '../lib/resource.svelte';
+  import type { ShareSubject } from '../lib/share';
   import { ui } from '../lib/state.svelte';
   import type { Column } from '../lib/table';
   import type { AiCrawlersResponse, CrawlerGroup, CrawlerPurpose, CrawlerRow } from '../lib/types';
@@ -62,6 +64,17 @@
   // Purposes with no requests are left out; each purpose keeps its own color.
   const shown = $derived(chart ? PURPOSES.filter((p) => (chart.totals[p.key] ?? 0) > 0) : PURPOSES);
   const total = $derived(series.data?.totalRequests ?? 0);
+
+  const share = $derived.by((): ShareSubject | null => {
+    if (!chart || !ui.site) return null;
+    const values = chart.values.map((v) => Object.values(v).reduce((a, b) => a + b, 0));
+    return {
+      name: ui.site.domain,
+      anonymous: 'My site',
+      range: { start: chart.start, end: chart.end },
+      metrics: [{ id: 'ai-crawlers', label: 'AI crawler requests', phrase: 'requests from AI crawlers', current: total, previous: null, values }],
+    };
+  });
 
   const maxReq = $derived(Math.max(1, ...(table.data?.rows.map((r) => r.requests) ?? [])));
   const tableTotal = $derived(table.data?.totalRequests ?? 0);
@@ -115,7 +128,9 @@
   {/if}
 {/snippet}
 
-<PageHeader title="AI crawlers" meta={chart ? rangeLabel({ start: chart.start, end: chart.end }) : series.error || series.data ? null : undefined} />
+<PageHeader title="AI crawlers" meta={chart ? rangeLabel({ start: chart.start, end: chart.end }) : series.error || series.data ? null : undefined}>
+  {#snippet controls()}<ShareButton subject={share} />{/snippet}
+</PageHeader>
 
 {#if series.error}
   <ErrorBanner error={series.error} retry={series.reload} />

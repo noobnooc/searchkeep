@@ -68,6 +68,8 @@ _Screenshots use the built-in demo data (`pnpm dev`, then `POST /api/dev/seed`).
   Google Play search terms, the websites and apps that send people to your store page (your own site
   marked), ratings, reviews and crash rates. App Store reports are started once from the dashboard
   with a temporary Admin key that is never stored; the sync reads them with a Sales and Reports key.
+- **Share your growth**: turn a trend into a picture for a post, with or without your site's name and
+  exact numbers. It is drawn in your browser; nothing is uploaded.
 - **Your data stays in your account**: no telemetry, no vendor server, no third party in the path.
   It runs on the Cloudflare free tier.
 - **Read-only by default**: the only writes to external systems (`submit_sitemap`, `reply_review`)

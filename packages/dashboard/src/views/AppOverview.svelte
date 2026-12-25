@@ -7,6 +7,8 @@
   import Notes from '../components/Notes.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import Pill from '../components/Pill.svelte';
+  import ShareButton from '../components/ShareButton.svelte';
+  import ShareNudge from '../components/ShareNudge.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Stat, { delta } from '../components/Stat.svelte';
   import { apiUrl } from '../lib/api';
@@ -14,6 +16,7 @@
   import { compact, decimal, duration, eachDay, int, money, pctChange, percent, rangeLabel, shortDate } from '../lib/format';
   import { resource } from '../lib/resource.svelte';
   import { href } from '../lib/router.svelte';
+  import { comparable, type ShareMetric, type ShareSubject } from '../lib/share';
   import { ui } from '../lib/state.svelte';
   import type { AppChartRank, AppMetrics, AppPerformanceResponse, AppStore, AppSubscriptionsResponse, AppSubscriptionTotals } from '../lib/types';
 
@@ -162,9 +165,41 @@
       ],
     };
   }
+
+  // What a share card can show. Growth only counts against a previous period that is stored in full.
+  const share = $derived.by((): ShareSubject | null => {
+    const p = perf.data;
+    if (!p) return null;
+    const days = eachDay(p.range.start, p.range.end);
+    const metrics = p.stores.flatMap((s): ShareMetric[] => {
+      const by = new Map(s.series.map((r) => [r.date, r]));
+      const first = app?.data.find((x) => x.dataset === 'store' && x.store === s.store)?.firstDate;
+      const apple = s.store === 'apple';
+      const keys: Array<{ key: 'downloads' | 'impressions' | 'pageViewsUnique'; label: string; phrase: string }> = apple
+        ? [
+            { key: 'downloads', label: 'App Store downloads', phrase: 'first-time downloads on the App Store' },
+            { key: 'impressions', label: 'App Store impressions', phrase: 'impressions on the App Store' },
+          ]
+        : [
+            { key: 'downloads', label: 'Google Play acquisitions', phrase: 'new users from Google Play' },
+            { key: 'pageViewsUnique', label: 'Google Play visitors', phrase: 'store listing visitors on Google Play' },
+          ];
+      return keys.map((k) => ({
+        id: `${apple ? 'app-store' : 'google-play'}-${k.key === 'pageViewsUnique' ? 'visitors' : k.key}`,
+        label: k.label,
+        phrase: k.phrase,
+        current: s.current[k.key],
+        previous: comparable(s.previous[k.key], p.previousRange.start, first),
+        values: days.map((d) => by.get(d)?.[k.key] ?? null),
+      }));
+    });
+    return { name: p.name, anonymous: 'My app', range: p.range, metrics };
+  });
 </script>
 
-<PageHeader title={app?.name ?? 'App'} description="Store funnel" meta={perf.data ? rangeLabel(perf.data.range) : perf.error ? null : undefined} />
+<PageHeader title={app?.name ?? 'App'} description="Store funnel" meta={perf.data ? rangeLabel(perf.data.range) : perf.error ? null : undefined}>
+  {#snippet controls()}<ShareButton subject={share} />{/snippet}
+</PageHeader>
 
 {#if needsStart}
   <div class="callout" role="status">
@@ -193,6 +228,7 @@
   </Card>
 {:else}
   <div class="stack">
+    {#if !perf.loading}<ShareNudge subject={share} id="app:{ui.appId}" />{/if}
     {#each stores as s (s.store)}
       {@const t = trend(s.store)}
       <Card title={STORE_LABEL[s.store]} subtitle={s.store === 'apple' ? 'Impressions → product page → first-time download' : 'Store listing visitors → acquisitions'} busy={perf.loading}>

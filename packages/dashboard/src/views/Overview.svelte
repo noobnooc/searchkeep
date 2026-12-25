@@ -9,6 +9,8 @@
   import Notes from '../components/Notes.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import Segmented from '../components/Segmented.svelte';
+  import ShareButton from '../components/ShareButton.svelte';
+  import ShareNudge from '../components/ShareNudge.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Stat from '../components/Stat.svelte';
   import { apiUrl } from '../lib/api';
@@ -17,6 +19,7 @@
   import { searchKpis, splitSeries } from '../lib/metrics';
   import { resource } from '../lib/resource.svelte';
   import { href, type ViewId } from '../lib/router.svelte';
+  import { comparable, type ShareMetric, type ShareSubject } from '../lib/share';
   import { ui } from '../lib/state.svelte';
   import { syncWatch } from '../lib/sync.svelte';
   import type { GeoFunnelResponse, OverviewResponse, Source } from '../lib/types';
@@ -67,6 +70,28 @@
   const hasPrev = $derived(clickSeries.length > 1);
   const chartEmpty = $derived(!split || split.cur.every((r) => r === null));
 
+  // What a share card can show. Growth only counts against a previous period that is stored in full.
+  const share = $derived.by((): ShareSubject | null => {
+    if (!d || !ui.site) return null;
+    const scope = d.brand === 'all' ? '' : d.brand === 'brand' ? 'brand ' : 'non-brand ';
+    const metrics = sources.flatMap(({ id, s }): ShareMetric[] => {
+      if (!s) return [];
+      const engine = id === 'gsc' ? 'Google' : 'Bing';
+      const sp = splitSeries(s, d.range, d.previousRange);
+      const first = ui.site?.data.find((x) => x.dataset === 'search' && x.source === id)?.firstDate;
+      return (['clicks', 'impressions'] as const).map((key) => ({
+        id: `${engine.toLowerCase()}-${key}`,
+        label: `${engine} ${scope}${key}`,
+        phrase: `${scope}${key} ${key === 'clicks' ? 'from' : 'on'} ${engine} Search`.replace('Bing Search', 'Bing'),
+        current: s.current[key],
+        previous: comparable(s.previous[key], d.previousRange.start, first, id === 'bing' ? 7 : 0),
+        values: sp.cur.map((r) => r?.[key] ?? null),
+        previousValues: sp.prev.map((r) => r?.[key] ?? null),
+      }));
+    });
+    return { name: ui.site.domain, anonymous: 'My site', range: d.range, metrics };
+  });
+
   const everythingEmpty = $derived(Boolean(d && !sources.some((s) => s.hasData) && d.crawlers.total === 0));
   const neverSynced = $derived(Boolean(ui.site && !ui.site.data.some((x) => x.lastDate)));
 
@@ -78,7 +103,9 @@
   ];
 </script>
 
-<PageHeader title="Overview" description={ui.site?.domain} meta={d ? `${rangeLabel(d.range)} · vs ${rangeLabel(d.previousRange)}` : ov.error ? null : undefined} brand />
+<PageHeader title="Overview" description={ui.site?.domain} meta={d ? `${rangeLabel(d.range)} · vs ${rangeLabel(d.previousRange)}` : ov.error ? null : undefined} brand>
+  {#snippet controls()}<ShareButton subject={share} />{/snippet}
+</PageHeader>
 
 {#if ov.error}
   <ErrorBanner error={ov.error} retry={ov.reload} />
@@ -93,6 +120,7 @@
   </Card>
 {:else}
   <div class="stack">
+    {#if !ov.loading}<ShareNudge subject={share} id="site:{ui.siteId}" />{/if}
     <div class="kpi-grid">
       {#each sources as src (src.id)}
         <Card title={src.name} busy={ov.loading && Boolean(d)}>
