@@ -9,12 +9,14 @@
   import LineChart from '../components/LineChart.svelte';
   import Notes from '../components/Notes.svelte';
   import PageHeader from '../components/PageHeader.svelte';
+  import ShareButton from '../components/ShareButton.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Stat from '../components/Stat.svelte';
   import { apiUrl } from '../lib/api';
   import { eachDay, int, rangeLabel } from '../lib/format';
   import { resource } from '../lib/resource.svelte';
   import { href } from '../lib/router.svelte';
+  import type { ShareSubject } from '../lib/share';
   import { ui } from '../lib/state.svelte';
   import type { Column } from '../lib/table';
   import type { AiReferralsResponse, ReferralRow } from '../lib/types';
@@ -50,6 +52,17 @@
     return { dates, values: dates.map((d) => m.get(d)?.visits ?? 0) };
   });
 
+  const share = $derived.by((): ShareSubject | null => {
+    if (!trend || !byDate.data || !ui.site) return null;
+    const current = trend.values.reduce((a, b) => a + b, 0);
+    return {
+      name: ui.site.domain,
+      anonymous: 'My site',
+      range: byDate.data.range,
+      metrics: [{ id: 'ai-visits', label: 'AI visits', phrase: 'visits from AI assistants', current, previous: null, values: trend.values }],
+    };
+  });
+
   const maxPage = $derived(Math.max(1, ...(byPage.data?.rows.map((r) => r.visits) ?? [])));
   const pageCols: Column<ReferralRow>[] = $derived([
     { key: 'path', label: 'Page', grow: true, sortable: true, render: pathCell },
@@ -62,7 +75,9 @@
   <PathText path={r.path} />
 {/snippet}
 
-<PageHeader title="AI referrals" meta={byHost.data ? rangeLabel(byHost.data.range) : byHost.error ? null : undefined} />
+<PageHeader title="AI referrals" meta={byHost.data ? rangeLabel(byHost.data.range) : byHost.error ? null : undefined}>
+  {#snippet controls()}<ShareButton subject={share} />{/snippet}
+</PageHeader>
 
 {#if notConfigured}
   <Card>

@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- **Share** makes a picture of your growth to post or send: on Overview (sites and apps), AI crawlers
+  and AI referrals. It shows the change against the previous period (or the total), the trend and
+  the Searchkeep mark, wide or square, dark or light, and can leave out the site's name or the exact
+  numbers. Copy it, download it, open a prefilled post on X, or use the system share sheet. The
+  picture is drawn in the browser and nothing is sent anywhere until you share it. When a number
+  grew by 10% or more, Overview offers the card in one line, which can be hidden for a month.
 - Sites can live in different Cloudflare accounts. A site's new optional `cloudflareAccountId`
   names the account that owns its Web Analytics site (default `CLOUDFLARE_ACCOUNT_ID`, which stays
   the account the Access check reads). With a user API token that includes several accounts, the

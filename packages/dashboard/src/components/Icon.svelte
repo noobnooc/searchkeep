@@ -22,6 +22,7 @@
     copy: 'M9 9h10v11H9zM5 15H4V4h11v1',
     download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
     upload: 'M12 20V9M7 13l5-5 5 5M5 4h14',
+    share: 'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9.5h14V11h-2',
     refresh: 'M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4',
     external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
     menu: 'M4 7h16M4 12h16M4 17h16',
