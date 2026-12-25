@@ -4,7 +4,8 @@ function cell(v: unknown): string {
   if (v === null || v === undefined) return '';
   const s = String(v);
   // Neutralise spreadsheet formula injection and quote when needed.
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+  const isNumber = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s);
+  const safe = /^[=+\-@\t\r]/.test(s) && !isNumber ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

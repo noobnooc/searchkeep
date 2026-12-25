@@ -332,7 +332,20 @@ app.all('/mcp', async (c) => {
 
 // API ------------------------------------------------------------------------
 
+/**
+ * Whether a browser sent this request from another site. Browsers name the sender's relation in
+ * Sec-Fetch-Site, or at least its Origin on a POST; scripts and curl send neither.
+ */
+function fromAnotherSite(c: C): boolean {
+  const relation = c.req.header('sec-fetch-site');
+  if (relation) return relation !== 'same-origin' && relation !== 'none';
+  const origin = c.req.header('origin');
+  return origin !== undefined && origin !== new URL(c.req.url).origin;
+}
+
 app.use('/api/*', async (c, next) => {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && fromAnotherSite(c))
+    return c.json({ error: 'Changes are only accepted from the dashboard itself.', code: 'forbidden' }, 403);
   const auth = c.get('auth');
   if (!auth.ok)
     return c.json(
