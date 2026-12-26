@@ -602,6 +602,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   the cron checks Access on its own and still stops when that check fails for a whole day. A policy
   list that could not be read is no longer taken for an app without policies. The website's
   Security page and `llms-full.txt` describe it that way too.
+- The website and `llms-full.txt` say, as `docs/deploy.md` does, that a sync unit interrupted three
+  times is split into shorter ranges and only a single day is skipped, not the whole range.
 - Long date ranges show their newest days. The dashboard's daily charts and tables stopped at a row
   limit counted from the oldest day, so "All time" and long ranges silently ended too early: Search
   performance and AI referrals after 500 days, the overview trend after 800 days (previous period
