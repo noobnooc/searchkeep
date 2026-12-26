@@ -119,8 +119,9 @@
   </li>
   <li>
     <strong>Small batches.</strong> Workers Free allows 10 ms of CPU per invocation, so work is split into small units.
-    A unit that is interrupted three times in a row (for example by the CPU limit) is skipped, so the sync never gets
-    stuck; if that keeps happening, lower <code>GSC_ROWS_PER_DAY</code> or move to Workers Paid.
+    A unit that is interrupted three times in a row (for example by the CPU limit) is split into shorter ranges, and a
+    single day is skipped and reported as an error, so the sync never gets stuck; if that keeps happening, lower
+    <code>GSC_ROWS_PER_DAY</code> or move to Workers Paid.
   </li>
   <li>
     <strong>Upserts by date.</strong> Every row is keyed by its date (or week), so re-running a sync is safe and

@@ -541,8 +541,9 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
   </dd>
   <dt>Sync units are reported as skipped after interrupted attempts</dt>
   <dd>
-    A unit that is interrupted three times in a row, usually by the 10 ms CPU limit of Workers Free, is skipped so the
-    sync never gets stuck. Lower <code>GSC_ROWS_PER_DAY</code>, or move to Workers Paid.
+    A unit that is interrupted three times in a row, usually by the 10 ms CPU limit of Workers Free, is split into
+    shorter ranges; if a single day still fails, that day is skipped so the sync never gets stuck. Lower
+    <code>GSC_ROWS_PER_DAY</code>, or move to Workers Paid.
   </dd>
 </dl>
 
