@@ -26,6 +26,12 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- **Alerts** (opt-in): set `ALERT_WEBHOOK_URL` and the scheduled sync posts a short JSON message when a
+  source keeps failing, the deployment locks itself, a site's Google clicks fall by 30% or more from
+  one week to the next, or an app gets a new review with one or two stars. **Settings** → **Alerts**
+  shows the last delivery, sends a test and explains how to get alerts on a phone with
+  [Echobell](https://echobell.one), made by the maintainer of Searchkeep. Off unless you set the secret;
+  messages never contain queries, pages or credentials.
 - **Share** makes a picture of your growth to post or send: on Overview (sites and apps), AI crawlers
   and AI referrals. It shows the change against the previous period (or the total), the trend and
   the Searchkeep mark, wide or square, dark or light, and can leave out the site's name or the exact

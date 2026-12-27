@@ -8,7 +8,7 @@ export const SITE = {
   license: 'MIT',
   version: '0.1.0',
   releaseDate: '2026-11-03',
-  lastUpdated: '2026-11-03',
+  lastUpdated: '2026-12-27',
 } as const;
 
 export const GITHUB = {

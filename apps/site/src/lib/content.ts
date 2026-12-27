@@ -724,6 +724,8 @@ export const API_ROUTES: { route: string; note?: string }[] = [
   { route: '/api/sync-runs' },
   { route: 'POST /api/sync' },
   { route: 'POST /api/import/ai-citations' },
+  { route: '/api/alerts' },
+  { route: 'POST /api/alerts/test' },
   { route: '/api/discover', note: 'what the stored credentials can see' },
   { route: '/api/app-discover', note: 'the same for apps' },
   { route: '/api/site-configs' },
@@ -801,6 +803,13 @@ export const SECRETS: Secret[] = [
     description:
       'Set to `true` to register `submit_sitemap` (requires Full permission in GSC) and `reply_review` (needs ASC_REPLY_KEY_ID and ASC_REPLY_PRIVATE_KEY, or PLAY_REVIEWS_API).',
     example: 'true',
+  },
+  {
+    name: 'ALERT_WEBHOOK_URL',
+    required: 'optional',
+    description:
+      'An https webhook that alerts are posted to: syncing keeps failing or locks, clicks drop sharply, or an app gets a low-star review. Off by default. An Echobell channel (echobell.one, made by the maintainer of Searchkeep) turns them into notifications on your phone. Treat the URL as a password.',
+    example: 'https://hook.echobell.one/t/<channel token>',
   },
   {
     name: 'GSC_ROWS_PER_DAY',
@@ -1038,7 +1047,7 @@ export const READINESS: ReadinessState[] = [
 export const PRINCIPLES = [
   {
     title: 'Your data never leaves your account',
-    body: 'Searchkeep runs as one Worker and one D1 database in your Cloudflare account. No telemetry, no vendor server, nothing phones home.',
+    body: 'Searchkeep runs as one Worker and one D1 database in your Cloudflare account. No telemetry, no vendor server, nothing phones home. Only what you connect yourself, an AI client or a webhook for alerts, receives anything.',
   },
   {
     title: 'Read-only by default',
@@ -1074,7 +1083,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Does my data leave my Cloudflare account?',
-    a: 'No. Searchkeep has no backend of its own and sends no telemetry. Data flows from Google, Bing and Cloudflare APIs into your D1 database and is served only to you, through Cloudflare Access. When you ask a question over MCP, the tool results go to the AI client you chose to connect, just like any other MCP server.',
+    a: 'No. Searchkeep has no backend of its own and sends no telemetry. Data flows from Google, Bing and Cloudflare APIs into your D1 database and is served only to you, through Cloudflare Access. When you ask a question over MCP, the tool results go to the AI client you chose to connect, just like any other MCP server. If you turn on alerts, short messages (a site or app name and the numbers behind the alert) go to the webhook you set.',
   },
   {
     q: 'What is the GEO funnel?',

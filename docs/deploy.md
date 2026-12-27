@@ -125,6 +125,7 @@ are never shown, which is expected.
 | `APPLE_ADS_PRIVATE_KEY`   | optional | 14a         | The `private-key.pem` whose public key was uploaded                                                                                                                              |
 | `APPLE_ADS_ACCOUNT_ID`    | optional | 14a         | Read only this ad account; default every account the API user sees                                                                                                               |
 | `APP_STORE_PUBLIC_DATA`   | optional | 14a         | `true` to turn on the opt-in plugin that reads Apple's public App Store feeds (your app's rating and chart position)                                                             |
+| `ALERT_WEBHOOK_URL`       | optional | 14          | Webhook (https) that alerts are posted to, for example an Echobell channel's. Treat it as a password                                                                             |
 
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are required even if you use no Cloudflare data:
 they are how Searchkeep checks your Access setup. Values that do not parse (invalid JSON in `SITES`,
@@ -775,6 +776,19 @@ The output lists your sites, including each `bingSiteUrl` from `SITES`.
   and day are inspected with the URL Inspection API (2,000 per property and day; `inspect_url`
   uses the same quota). It needs no new permission: the service account's Restricted access is
   enough. Set `0` to turn it off.
+- **Alerts** (`ALERT_WEBHOOK_URL`, off by default): an `https` webhook that the scheduled sync posts to
+  when a source has failed five times in a row, the deployment locks itself, a site's Google clicks
+  fall by 30% or more from one week to the next (from 50 clicks a week), or an app gets a new review
+  with one or two stars. To get them on a phone with [Echobell](https://echobell.one) (made by
+  the maintainer of Searchkeep), **[Human]** create a channel in the app, subscribe to it, and copy
+  its webhook URL (`https://hook.echobell.one/t/...`) from the channel's settings; then set it as the
+  secret. The URL lets anyone who has it post to the channel, so treat it as a password. Any other
+  webhook works if it accepts a JSON `POST` with `title`, `body` and `type` (`locked`,
+  `sync_failing`, `clicks_drop`, `low_reviews` or `test`); redirects are not followed. Alerts leave
+  your account for the service you chose: they contain site domains, app names, weekly click totals
+  and the title of a low-star review, never queries, pages or credentials. A failed delivery is
+  tried again on the next pass. **Verify:** in the dashboard, **Settings** → **Alerts** → **Send a
+  test** arrives, and `setup_status` → `config.alerts` is `ok`.
 
 **Verify:** `wrangler secret list` shows the names you set. `setup_status` reports whether writes are
 enabled.

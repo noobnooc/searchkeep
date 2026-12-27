@@ -20,6 +20,9 @@ You use it in two ways over one data layer:
 
 Website: <https://searchkeep.dev>
 
+Sponsored by [**Echobell**](https://echobell.one): webhooks and emails as push notifications or calls
+on your phone. [More below](#sponsor).
+
 ![The Searchkeep dashboard: GEO funnel](docs/assets/dashboard-geo-funnel.png)
 
 ## The GEO funnel, connected
@@ -70,7 +73,11 @@ _Screenshots use the built-in demo data (`pnpm dev`, then `POST /api/dev/seed`).
   with a temporary Admin key that is never stored; the sync reads them with a Sales and Reports key.
 - **Share your growth**: turn a trend into a picture for a post, with or without your site's name and
   exact numbers. It is drawn in your browser; nothing is uploaded.
-- **Your data stays in your account**: no telemetry, no vendor server, no third party in the path.
+- **Alerts on your phone** (opt-in): when syncing keeps failing or locks, a site's clicks drop sharply
+  or an app gets a low-star review, Searchkeep posts to a webhook you set. It works out of the box
+  with [Echobell](https://echobell.one); see [step 14](docs/deploy.md#14-optional-settings).
+- **Your data stays in your account**: no telemetry, no vendor server, no third party in the path
+  unless you connect one (an AI client, or a webhook for alerts).
   It runs on the Cloudflare free tier.
 - **Read-only by default**: the only writes to external systems (`submit_sitemap`, `reply_review`)
   are off until you turn them on.
@@ -178,7 +185,7 @@ The JSON API mirrors the tools. Query parameters use the same names as the MCP t
   `/api/app-stability`, `/api/app-framework-report`, `/api/app-ads`, `/api/app-changes`,
   `/api/app-revenue`, `/api/app-breakdown` and `/api/app-subscriptions`.
 - Sync and setup: `/api/setup-status`, `/api/sync-progress`, `/api/sync-runs`, `POST /api/sync`,
-  `POST /api/import/ai-citations`, and `/api/discover` and `/api/app-discover`, which list what the
+  `POST /api/import/ai-citations`, `/api/alerts`, `POST /api/alerts/test`, and `/api/discover` and `/api/app-discover`, which list what the
   stored credentials can see so the dashboard can offer choices instead of asking for identifiers.
 - Sites and apps managed in the dashboard: `GET` and `POST /api/site-configs`,
   `DELETE /api/site-configs/:id`, `GET` and `POST /api/app-configs`, `DELETE /api/app-configs/:id`,
@@ -280,6 +287,16 @@ Searchkeep is guided by a short [charter](docs/charter.md). In priority order:
 5. The core does not depend on any platform.
 6. Docs are written for agents to execute: every step repeatable and verifiable.
 7. Few dependencies; prefer Web standard APIs.
+
+## Sponsor
+
+<a href="https://echobell.one"><img alt="Echobell" src="docs/assets/echobell.png" width="72" align="left" /></a>
+
+**[Echobell](https://echobell.one)** turns webhooks, emails and AI agents into push notifications, or
+phone calls for what cannot wait, on iPhone, Apple Watch and Android. Point Searchkeep's alerts at an
+Echobell channel and your phone tells you when a site needs you.
+
+<sub>Echobell is made by the maintainer of Searchkeep.</sub>
 
 ## Contributing
 

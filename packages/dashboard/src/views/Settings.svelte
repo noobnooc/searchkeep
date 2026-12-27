@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Settings, one section at a time (#/settings/<section>): what Searchkeep tracks (sites, apps),
-   * its data (sync, stored data and imports), the deployment (setup checks, AI clients) and
+   * its data (sync, stored data and imports), the deployment (setup checks, alerts, AI clients) and
    * preferences for this browser.
    */
   import { tick } from 'svelte';
@@ -15,6 +15,7 @@
   import { ui } from '../lib/state.svelte';
   import { syncWatch } from '../lib/sync.svelte';
   import type { SetupStatusResponse } from '../lib/types';
+  import AlertsSection from './settings/AlertsSection.svelte';
   import AppearanceSection from './settings/AppearanceSection.svelte';
   import ChecksSection from './settings/ChecksSection.svelte';
   import DataSection from './settings/DataSection.svelte';
@@ -26,7 +27,7 @@
   }
   let { reloadSites }: Props = $props();
 
-  type SectionId = 'sites' | 'apps' | 'sync' | 'data' | 'checks' | 'mcp' | 'appearance';
+  type SectionId = 'sites' | 'apps' | 'sync' | 'data' | 'checks' | 'alerts' | 'mcp' | 'appearance';
   interface Section {
     id: SectionId;
     label: string;
@@ -51,6 +52,7 @@
       heading: 'Deployment',
       items: [
         { id: 'checks', label: 'Setup checks', icon: 'shield' },
+        { id: 'alerts', label: 'Alerts', icon: 'bell' },
         { id: 'mcp', label: 'AI clients', icon: 'terminal' },
       ],
     },
@@ -126,6 +128,8 @@
       <DataSection {setup} {reloadSites} />
     {:else if section === 'checks'}
       <ChecksSection {setup} />
+    {:else if section === 'alerts'}
+      <AlertsSection />
     {:else if section === 'mcp'}
       <McpSection />
     {:else if section === 'appearance'}

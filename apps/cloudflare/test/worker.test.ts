@@ -213,6 +213,30 @@ describe('cron', () => {
     expect(await scheduledSync(env)).toMatch(/locked: policy_too_broad/);
     expect(await new D1Store(env.DB).getMeta(READY_FLAG_KEY)).toBeNull();
   });
+  it('posts an alert when it locks, and a failing webhook does not stop the sync', async () => {
+    const hook = 'https://hook.example.com/t/token';
+    const env = await makeEnv({ ALERT_WEBHOOK_URL: hook });
+    const access = globalThis.fetch;
+    const posted: Array<{ type: string }> = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== hook) return access(input, init);
+      posted.push(JSON.parse(String(init!.body)) as { type: string });
+      return posted.length === 1 ? new Response('down', { status: 503 }) : Response.json({ ok: true });
+    });
+    const headers = { 'cf-access-jwt-assertion': await jwt() };
+    await call(env, '/api/status', { headers });
+    expect(await scheduledSync(env)).toMatch(/^(ok|skipped|partial):/);
+    expect(posted).toEqual([]);
+    const status = await (await call(env, '/api/alerts', { headers })).text();
+    expect(JSON.parse(status)).toEqual({ enabled: true, host: 'hook.example.com', last: null });
+    resetAccessCaches();
+    accessApp.policies = [{ id: 'p1', decision: 'allow', include: [{ everyone: {} }] }];
+    expect(await scheduledSync(env)).toMatch(/^locked/);
+    // The first try failed: the next pass, already locked, sends it, and the one after stays quiet.
+    expect(await scheduledSync(env)).toMatch(/^not ready/);
+    expect(await scheduledSync(env)).toMatch(/^not ready/);
+    expect(posted.map((m) => m.type)).toEqual(['locked', 'locked']);
+  });
   it('skips passes while the Access check fails for a passing reason, and locks after a day of it', async () => {
     const env = await makeEnv();
     await call(env, '/api/status', { headers: { 'cf-access-jwt-assertion': await jwt() } });

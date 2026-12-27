@@ -284,6 +284,14 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
     status: 'ok',
     detail: config.enableWrites ? 'Enabled (submit_sitemap and reply_review allowed).' : 'Disabled (read-only, default).',
   });
+  add({
+    id: 'config.alerts',
+    label: 'Alerts (ALERT_WEBHOOK_URL, opt-in)',
+    status: config.alerts.webhookUrl ? 'ok' : 'skipped',
+    detail: config.alerts.webhookUrl
+      ? 'On: posted to your webhook when syncing keeps failing or locks, clicks drop sharply, or an app gets a low-star review. Send a test from Settings → Alerts.'
+      : 'Off. To get problems pushed to your phone, set ALERT_WEBHOOK_URL to a webhook that takes JSON with title and body, for example an Echobell channel (see Settings → Alerts).',
+  });
   if (anyPlay)
     add({
       id: 'config.play_reviews_api',

@@ -9,6 +9,8 @@
 import {
   aiCrawlers,
   aiReferrals,
+  alertLocked,
+  alertStatus,
   appPerformance,
   appReviews,
   appSearchTerms,
@@ -52,10 +54,12 @@ import {
   queryPerformance,
   READY_FLAG_KEY,
   resolveRange,
+  runAlerts,
   runSync,
   safeMessage,
   SearchkeepError,
   searchCrawlers,
+  sendTestAlert,
   setupStatus,
   syncProgress,
   toIsoDate,
@@ -629,6 +633,14 @@ app.post(
     });
   }),
 );
+app.get(
+  '/api/alerts',
+  handle((c) => alertStatus(opsContext(c))),
+);
+app.post(
+  '/api/alerts/test',
+  handle((c) => sendTestAlert({ store: c.get('store'), config: c.get('config') })),
+);
 app.post(
   '/api/import/ai-citations',
   handle(async (c) => {
@@ -962,6 +974,15 @@ app.all('*', async (c) => {
 
 // Cron -----------------------------------------------------------------------
 
+/** Alerts are a side job of the cron: a webhook that fails must not fail the sync. */
+async function quietly(alerts: Promise<unknown>): Promise<void> {
+  try {
+    await alerts;
+  } catch (err) {
+    console.error('alerts failed', safeMessage(err));
+  }
+}
+
 export async function scheduledSync(env: Env, now = new Date()): Promise<string> {
   await ensureMigrated(env.DB);
   const store = new D1Store(env.DB);
@@ -970,6 +991,8 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
     await store.listAppConfigs(),
   );
   if (!(await store.getMeta(READY_FLAG_KEY))) {
+    // A dashboard request may have locked it since the last pass, or that alert did not get through.
+    await quietly(alertLocked({ store, config, now }));
     return 'not ready: the deployment has not reached the ready state yet (open the dashboard through Access once)';
   }
   // Re-check through the API: if Access was turned off or loosened, lock again.
@@ -986,6 +1009,7 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
       await store.deleteMeta(READY_FLAG_KEY);
       await store.deleteMeta(ACCESS_CHECK_FAILING_KEY);
       readyFlagCache.delete(env.DB);
+      await quietly(alertLocked({ store, config, now }));
       return `locked: the Access check has failed since ${since}`;
     }
     return `skipped: could not verify Access (${inspection.error ?? 'transient error'})`;
@@ -1000,6 +1024,7 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
   if (report.state !== 'ready') {
     await store.deleteMeta(READY_FLAG_KEY);
     readyFlagCache.delete(env.DB);
+    await quietly(alertLocked({ store, config, now }));
     return `locked: ${report.state}`;
   }
   const browser = browserFor(env);
@@ -1013,6 +1038,7 @@ export async function scheduledSync(env: Env, now = new Date()): Promise<string>
       timeBudgetMs: 120_000,
       log: (m) => console.log(m),
     });
+    await quietly(runAlerts({ store, config, now }));
     return `${run.status}: ${run.rowsWritten} rows${run.message ? ` (${run.message})` : ''}`;
   } finally {
     if (browser?.used) await browser.close();

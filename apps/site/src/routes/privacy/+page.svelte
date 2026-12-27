@@ -16,7 +16,7 @@
     <span class="eyebrow">Privacy</span>
     <h1>Privacy</h1>
     <p class="lead">Short version: we don’t collect anything, on this website or in the product.</p>
-    <p class="updated">Last updated <time datetime={SITE.lastUpdated}>November 3, 2026</time></p>
+    <p class="updated">Last updated <time datetime={SITE.lastUpdated}>December 27, 2026</time></p>
   </header>
 
   <div class="prose">
@@ -39,7 +39,7 @@
 
     <h2 id="software">The Searchkeep software</h2>
     <ul>
-      <li><strong>No telemetry.</strong> Searchkeep does not report usage, errors or anything else to the project or to anyone else.</li>
+      <li><strong>No telemetry.</strong> Searchkeep does not report usage, errors or anything else to the project.</li>
       <li>
         <strong>Your data stays in your account.</strong> Searchkeep runs as a Worker and a D1 database in your own Cloudflare
         account. Data flows only between the APIs you configure (Google Search Console, Bing Webmaster Tools, Cloudflare)
@@ -53,6 +53,11 @@
         <strong>AI clients you connect.</strong> When you use an MCP client such as Claude, Cursor or ChatGPT, the tool
         results you request are sent to that client and handled under its own terms. That is your choice and is
         controlled by you.
+      </li>
+      <li>
+        <strong>Alerts you turn on.</strong> Alerts are off by default. If you set a webhook for them, short messages go
+        to that service: site domains, app names, weekly click totals and the title of a low-star review. Queries,
+        pages and credentials are never sent.
       </li>
     </ul>
 

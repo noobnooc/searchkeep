@@ -435,6 +435,19 @@ export interface SyncSummary {
   message?: string | null;
 }
 
+export interface AlertStatusResponse {
+  enabled: boolean;
+  /** Host of the webhook; its URL is a secret and stays on the server. */
+  host: string | null;
+  last: { at: string; ok: boolean; type: string; error?: string } | null;
+}
+
+export interface AlertTestResponse {
+  sent: true;
+  /** False when the service took the message but notified nobody; null when it does not say. */
+  notified: boolean | null;
+}
+
 export interface SetupStatusResponse {
   state: ReadinessState;
   ok: boolean;
