@@ -128,6 +128,19 @@ describe('failing sync', () => {
     expect(t.sent).toHaveLength(2);
   });
 
+  it('is reported once the day is over when it came back within it', async () => {
+    const t = setup();
+    t.backoff(5);
+    await t.run();
+    t.meta.delete(syncKeys.backoff);
+    await t.run(later(1));
+    for (let hour = 12; hour <= 48; hour++) {
+      t.backoff(5, later(hour + 1));
+      await t.run(later(hour));
+      expect(t.sent).toHaveLength(hour < 24 ? 1 : 2);
+    }
+  });
+
   it('ignores entries of tasks that no longer run', async () => {
     const t = setup();
     t.backoff(8, later(-48));

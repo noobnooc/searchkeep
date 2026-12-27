@@ -35,8 +35,8 @@ interface AlertState {
   ready?: boolean;
   /** When the data checks (clicks, reviews) last ran. */
   checkedAt?: string;
-  /** Sources with a failing-sync alert, and when it was sent. */
-  failing?: Record<string, string>;
+  /** Sources with a failing-sync alert: when it was sent, and whether they worked again since. */
+  failing?: Record<string, { at: string; recovered?: boolean }>;
   /** Day of the last clicks alert per site. */
   clicks?: Record<string, IsoDate>;
   /** Low-star reviews already known per app and store (ids within the window). */
@@ -214,8 +214,10 @@ function failingSources(backoff: BackoffMap, state: AlertState, config: Searchke
     failing.set(source, (failing.get(source) ?? new Set()).add(name));
   }
   const known = (state.failing ??= {});
-  for (const [source, since] of Object.entries(known)) {
-    if (!failing.has(source as SourceId) && now.getTime() - Date.parse(since) >= FAILING_REPEAT_MS) delete known[source];
+  for (const [source, alert] of Object.entries(known)) {
+    if (!failing.has(source as SourceId)) alert.recovered = true;
+    // Forgotten only after the cooldown, so a source that flaps is not reported every time.
+    if (alert.recovered && now.getTime() - Date.parse(alert.at) >= FAILING_REPEAT_MS) delete known[source];
   }
   return [...failing]
     .filter(([source]) => !known[source])
@@ -225,7 +227,7 @@ function failingSources(backoff: BackoffMap, state: AlertState, config: Searchke
         body: `Affected: ${listNames([...affected])}. Open Settings → Setup checks in your dashboard for the cause.`,
         type: 'sync_failing',
       },
-      sent: () => (known[source] = now.toISOString()),
+      sent: () => (known[source] = { at: now.toISOString() }),
     }));
 }
 
