@@ -51,6 +51,9 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's privacy page and FAQ name everything Searchkeep reads: the app store sources and
+  your own sites were missing. `llms-full.txt` also says that `days` defaults to 7 for
+  `search_crawlers`, not only for `ai_crawlers`.
 - `pnpm test` runs the store tests about 2.5 times as fast: they share local databases instead of
   starting one per test, and the site, app and long-range tests run in parallel.
 - The website's MCP reference lists `includeVolumePurchases` of `app_performance`, marks the required

@@ -1084,7 +1084,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Does my data leave my Cloudflare account?',
-    a: 'No. Searchkeep has no backend of its own and sends no telemetry. Data flows from Google, Bing and Cloudflare APIs into your D1 database and is served only to you, through Cloudflare Access. When you ask a question over MCP, the tool results go to the AI client you chose to connect, just like any other MCP server. Alerts, if you add a webhook for them, go only there.',
+    a: 'No. Searchkeep has no backend of its own and sends no telemetry. Data flows into your D1 database from the services you configure (Google, Bing and Cloudflare, and for apps the App Store, Google Play and Apple Ads) and from your own sites (sitemaps and icons), and is served only to you, through Cloudflare Access. When you ask a question over MCP, the tool results go to the AI client you chose to connect, just like any other MCP server. Alerts, if you add a webhook for them, go only there.',
   },
   {
     q: 'What is the GEO funnel?',

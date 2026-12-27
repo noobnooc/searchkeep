@@ -154,7 +154,7 @@ Endpoint: \`https://<your-domain>/mcp\`, Streamable HTTP, stateless. Authenticat
 - ChatGPT: enable developer mode for connectors and create a connector with the /mcp URL and OAuth.
 - stdio-only clients: \`npx -y mcp-remote https://searchkeep.example.com/mcp\`.
 
-Common parameters (camelCase): \`site\` (site id or domain; optional with one site), \`start\` and \`end\` (YYYY-MM-DD, UTC; \`end\` defaults to the latest day with data), \`days\` (window length when \`start\` is omitted; default 28, 7 for ai_crawlers), \`source\` ("gsc" | "bing"; default "gsc"), \`brand\` ("all" | "brand" | "non_brand"; default "all"), \`limit\` (at most 500). \`submit_sitemap\` and \`reply_review\` are registered only when \`ENABLE_WRITES\` is \`true\`. Errors are returned as \`{"error": "..."}\`.
+Common parameters (camelCase): \`site\` (site id or domain; optional with one site), \`start\` and \`end\` (YYYY-MM-DD, UTC; \`end\` defaults to the latest day with data), \`days\` (window length when \`start\` is omitted; default 28, 7 for ai_crawlers and search_crawlers), \`source\` ("gsc" | "bing"; default "gsc"), \`brand\` ("all" | "brand" | "non_brand"; default "all"), \`limit\` (at most 500). \`submit_sitemap\` and \`reply_review\` are registered only when \`ENABLE_WRITES\` is \`true\`. Errors are returned as \`{"error": "..."}\`.
 
 ${tools}
 

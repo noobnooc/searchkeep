@@ -42,8 +42,10 @@
       <li><strong>No telemetry.</strong> Searchkeep does not report usage, errors or anything else to the project.</li>
       <li>
         <strong>Your data stays in your account.</strong> Searchkeep runs as a Worker and a D1 database in your own Cloudflare
-        account. Data flows only between the APIs you configure (Google Search Console, Bing Webmaster Tools, Cloudflare)
-        and your D1 database, and is served only to people your Cloudflare Access policy allows.
+        account. It reads the services you configure (Google Search Console, Bing Webmaster Tools and Cloudflare; for
+        apps, App Store Connect, Google Play and, if you turn them on, Apple Ads and Apple’s public App Store feeds),
+        your sites’ own sitemaps and icons, and your apps’ icons from Apple. What it keeps is stored in your D1 database,
+        and it is served only to people your Cloudflare Access policy allows.
       </li>
       <li>
         <strong>No vendor server.</strong> There is no Searchkeep backend. The project cannot see your data, your
