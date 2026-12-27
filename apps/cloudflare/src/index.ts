@@ -9,8 +9,8 @@
 import {
   aiCrawlers,
   aiReferrals,
+  addAlertChannel,
   alertLocked,
-  alertStatus,
   appPerformance,
   appReviews,
   appSearchTerms,
@@ -45,6 +45,8 @@ import {
   type GscSearchType,
   indexCoverage,
   inspectUrl,
+  listAlertChannels,
+  removeAlertChannel,
   isIsoDate,
   listSitemaps,
   listSites,
@@ -635,11 +637,22 @@ app.post(
 );
 app.get(
   '/api/alerts',
-  handle((c) => alertStatus(opsContext(c))),
+  handle((c) => listAlertChannels(opsContext(c))),
 );
 app.post(
-  '/api/alerts/test',
-  handle((c) => sendTestAlert({ store: c.get('store'), config: c.get('config') })),
+  '/api/alerts',
+  handle(async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { type?: unknown; url?: unknown } | null;
+    return addAlertChannel(opsContext(c), body ?? {});
+  }),
+);
+app.delete(
+  '/api/alerts/:id',
+  handle((c) => removeAlertChannel(opsContext(c), c.req.param('id') ?? '')),
+);
+app.post(
+  '/api/alerts/:id/test',
+  handle((c) => sendTestAlert({ store: c.get('store'), config: c.get('config') }, c.req.param('id') ?? '')),
 );
 app.post(
   '/api/import/ai-citations',

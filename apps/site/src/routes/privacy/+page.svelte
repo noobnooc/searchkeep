@@ -55,9 +55,8 @@
         controlled by you.
       </li>
       <li>
-        <strong>Alerts you turn on.</strong> Alerts are off by default. If you set a webhook for them, short messages go
-        to that service: site domains, app names, weekly click totals and the title of a low-star review. Queries,
-        pages and credentials are never sent.
+        <strong>Alerts you turn on.</strong> Off by default. They go only to the webhooks you add, and contain site and app
+        names, weekly clicks and review titles.
       </li>
     </ul>
 

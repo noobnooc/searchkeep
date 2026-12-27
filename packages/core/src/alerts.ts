@@ -1,12 +1,12 @@
 /**
- * Alerts (opt-in): after a scheduled sync, tells the owner about problems worth acting on by
- * posting a small JSON message to the webhook in ALERT_WEBHOOK_URL. Off unless that secret is set;
- * the webhook is the only place alerts go.
+ * Alerts (opt-in): after a scheduled sync, tells the owner about problems worth acting on. They go
+ * to the channels the owner added in the dashboard (stored in the owner's database) or set as
+ * ALERT_WEBHOOK_URL. A channel is any https webhook; Echobell's are recognized and get a few extras.
  *
  * What is sent stays minimal: names of the owner's sites and apps, weekly click totals, and the
  * title of a low-star review (public in the store). Never queries, pages, credentials or raw errors.
  */
-import { SearchkeepError, type SearchkeepConfig } from './config.js';
+import { alertWebhookUrl, SearchkeepError, type SearchkeepConfig } from './config.js';
 import { addDays, daysBetween, previousPeriod, toIsoDate } from './dates.js';
 import { isTimeout } from './http.js';
 import type { Store } from './store.js';
@@ -15,14 +15,32 @@ import type { AppConfig, IsoDate, SiteConfig, SourceId } from './types.js';
 
 export type AlertType = 'test' | 'locked' | 'sync_failing' | 'clicks_drop' | 'low_reviews';
 
-/** The JSON body of an alert. `title` and `body` are what notification services such as Echobell show. */
+/** The JSON body of an alert. */
 export interface AlertMessage {
   title: string;
   body: string;
   type: AlertType;
 }
 
-/** What the last delivery came to, for the dashboard. */
+export type AlertChannelType = 'webhook' | 'echobell';
+
+/** Where alerts go. `url` is a secret (it usually contains a token) and never leaves the server. */
+interface AlertChannel {
+  id: string;
+  url: string;
+  origin: 'dashboard' | 'secret';
+}
+
+/** A channel as the dashboard sees it. */
+export interface AlertChannelInfo {
+  id: string;
+  type: AlertChannelType;
+  host: string;
+  origin: AlertChannel['origin'];
+  last: AlertDelivery | null;
+}
+
+/** What the last delivery to a channel came to. */
 export interface AlertDelivery {
   at: string;
   ok: boolean;
@@ -41,10 +59,15 @@ interface AlertState {
   clicks?: Record<string, IsoDate>;
   /** Low-star reviews already known per app and store (ids within the window). */
   reviews?: Record<string, string[]>;
-  last?: AlertDelivery;
+  /** Last delivery per channel id. */
+  last?: Record<string, AlertDelivery>;
 }
 
 export const ALERT_STATE_KEY = 'alerts:state';
+export const ALERT_CHANNELS_KEY = 'alerts:channels';
+/** Every channel costs a request per alert, out of the few a Worker run has. */
+export const MAX_ALERT_CHANNELS = 5;
+const ECHOBELL_HOST = 'hook.echobell.one';
 
 /** A task that failed this many times in a row has been failing for about two and a half hours. */
 export const ALERT_AFTER_FAILURES = 5;
@@ -72,29 +95,40 @@ const TASK_SOURCES: Record<string, SourceId> = {
   ads: 'appleads',
 };
 
+const hostOf = (url: string) => new URL(url).hostname;
+const typeOf = (url: string): AlertChannelType => (hostOf(url) === ECHOBELL_HOST ? 'echobell' : 'webhook');
+
 /**
- * Posts one alert. Errors never name the URL: it usually contains the token that lets anyone post
- * to it. Redirects are refused, so the message goes only to the configured host. `notified` is
- * false when the service took the message but notified nobody (Echobell says so), else null or true.
+ * What a channel receives. Echobell subscribers may choose to be called; `active` keeps alerts that
+ * can wait (clicks, reviews) at a normal notification.
  */
-export async function sendAlert(url: string, message: AlertMessage, f: typeof fetch = fetch): Promise<{ notified: boolean | null }> {
+function payload(url: string, message: AlertMessage): Record<string, string> {
+  const canWait = message.type === 'clicks_drop' || message.type === 'low_reviews';
+  return { ...message, ...(typeOf(url) === 'echobell' && canWait ? { notificationType: 'active' } : {}) };
+}
+
+/**
+ * Posts one alert. Errors never contain the URL, and redirects are refused, so the message goes only
+ * to the configured host. `notified` is false when Echobell took the message but notified nobody.
+ */
+async function sendAlert(url: string, message: AlertMessage, f: typeof fetch = fetch): Promise<{ notified: boolean }> {
   let res: Response;
   let text: string;
   try {
     res = await f(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(message),
+      body: JSON.stringify(payload(url, message)),
       redirect: 'manual',
       signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
     });
     text = await res.text();
   } catch (err) {
-    throw new SearchkeepError('upstream', isTimeout(err) ? 'The alert webhook timed out.' : 'The alert webhook could not be reached.');
+    throw new SearchkeepError('upstream', isTimeout(err) ? 'The webhook timed out.' : 'The webhook could not be reached.');
   }
-  if (!res.ok) throw new SearchkeepError('upstream', `The alert webhook answered HTTP ${res.status}.`);
-  const triggered = parseJson<{ notificationTriggered?: unknown } | null>(text)?.notificationTriggered;
-  return { notified: typeof triggered === 'boolean' ? triggered : null };
+  if (!res.ok) throw new SearchkeepError('upstream', `The webhook answered HTTP ${res.status}.`);
+  const triggered = typeOf(url) === 'echobell' ? parseJson<{ notificationTriggered?: unknown }>(text)?.notificationTriggered : true;
+  return { notified: triggered !== false };
 }
 
 interface AlertContext {
@@ -106,45 +140,103 @@ interface AlertContext {
 
 const loadState = async (store: Store): Promise<AlertState> => parseJson<AlertState>(await store.getMeta(ALERT_STATE_KEY)) ?? {};
 
-/** Whether alerts are on and how the last delivery went. Names the webhook's host, never its URL. */
-export async function alertStatus({ store, config }: Pick<AlertContext, 'store' | 'config'>) {
-  const url = config.alerts.webhookUrl;
-  return { enabled: url !== null, host: url ? new URL(url).hostname : null, last: (await loadState(store)).last ?? null };
+const storedChannels = async (store: Store): Promise<Array<{ id: string; url: string }>> => {
+  const list = parseJson<Array<{ id: string; url: string }>>(await store.getMeta(ALERT_CHANNELS_KEY));
+  return Array.isArray(list) ? list : [];
+};
+
+async function loadChannels({ store, config }: Pick<AlertContext, 'store' | 'config'>): Promise<AlertChannel[]> {
+  const secret = config.alerts.webhookUrl;
+  return [
+    ...(secret ? [{ id: 'secret', url: secret, origin: 'secret' as const }] : []),
+    ...(await storedChannels(store)).map((c) => ({ id: c.id, url: c.url, origin: 'dashboard' as const })),
+  ];
 }
 
-/** Sends a test alert on the owner's request and reports the outcome. */
-export async function sendTestAlert({ store, config, now = new Date(), fetch: f }: AlertContext) {
-  const url = config.alerts.webhookUrl;
-  if (!url) throw new SearchkeepError('not_configured', 'Alerts are off: set the ALERT_WEBHOOK_URL secret first.');
-  const record = async (last: AlertDelivery) => store.setMeta(ALERT_STATE_KEY, JSON.stringify({ ...(await loadState(store)), last }));
-  const at = now.toISOString();
+/** The channels and how their last delivery went, without their URLs. */
+export async function listAlertChannels(ctx: Pick<AlertContext, 'store' | 'config'>): Promise<{ channels: AlertChannelInfo[] }> {
+  const channels = await loadChannels(ctx);
+  const last = channels.length ? ((await loadState(ctx.store)).last ?? {}) : {};
+  return {
+    channels: channels.map((c) => ({ id: c.id, type: typeOf(c.url), host: hostOf(c.url), origin: c.origin, last: last[c.id] ?? null })),
+  };
+}
+
+/** Adds a channel. `type` is what the owner picked; an Echobell channel must have an Echobell URL. */
+export async function addAlertChannel(
+  ctx: Pick<AlertContext, 'store' | 'config'>,
+  input: { type?: unknown; url?: unknown },
+): Promise<{ channel: AlertChannelInfo }> {
+  const url = typeof input.url === 'string' ? alertWebhookUrl(input.url) : null;
+  if (!url) throw new SearchkeepError('bad_request', 'Enter an https:// URL.');
+  if (input.type === 'echobell' && typeOf(url) !== 'echobell')
+    throw new SearchkeepError('bad_request', `An Echobell webhook URL starts with https://${ECHOBELL_HOST}/.`);
+  const channels = await loadChannels(ctx);
+  if (channels.some((c) => c.url === url)) throw new SearchkeepError('bad_request', 'This webhook is already added.');
+  const stored = await storedChannels(ctx.store);
+  if (stored.length >= MAX_ALERT_CHANNELS) throw new SearchkeepError('bad_request', `You can add up to ${MAX_ALERT_CHANNELS} channels.`);
+  const id = crypto.randomUUID();
+  await ctx.store.setMeta(ALERT_CHANNELS_KEY, JSON.stringify([...stored, { id, url }]));
+  return { channel: { id, type: typeOf(url), host: hostOf(url), origin: 'dashboard', last: null } };
+}
+
+export async function removeAlertChannel(ctx: Pick<AlertContext, 'store' | 'config'>, id: string): Promise<{ deleted: string }> {
+  const channel = await findChannel(ctx, id);
+  if (channel.origin === 'secret') throw new SearchkeepError('forbidden', 'This channel is set in ALERT_WEBHOOK_URL; remove it there.');
+  const rest = (await storedChannels(ctx.store)).filter((c) => c.id !== id);
+  if (rest.length) await ctx.store.setMeta(ALERT_CHANNELS_KEY, JSON.stringify(rest));
+  else await ctx.store.deleteMeta(ALERT_CHANNELS_KEY);
+  if ((await loadChannels(ctx)).length === 0) {
+    // Alerts are off now: turning them on again later starts afresh.
+    await ctx.store.deleteMeta(ALERT_STATE_KEY);
+    return { deleted: id };
+  }
+  const state = await loadState(ctx.store);
+  if (state.last?.[id]) {
+    delete state.last[id];
+    await ctx.store.setMeta(ALERT_STATE_KEY, JSON.stringify(state));
+  }
+  return { deleted: id };
+}
+
+async function findChannel(ctx: Pick<AlertContext, 'store' | 'config'>, id: string): Promise<AlertChannel> {
+  const channel = (await loadChannels(ctx)).find((c) => c.id === id);
+  if (!channel) throw new SearchkeepError('not_found', 'This channel no longer exists.');
+  return channel;
+}
+
+/** Sends a test to one channel on the owner's request and reports the outcome. */
+export async function sendTestAlert(ctx: AlertContext, id: string): Promise<{ notified: boolean }> {
+  const channel = await findChannel(ctx, id);
+  const record = async (outcome: Pick<AlertDelivery, 'ok' | 'error'>) => {
+    const state = await loadState(ctx.store);
+    const delivery: AlertDelivery = { at: (ctx.now ?? new Date()).toISOString(), type: 'test', ...outcome };
+    await ctx.store.setMeta(ALERT_STATE_KEY, JSON.stringify({ ...state, last: { ...state.last, [id]: delivery } }));
+  };
   try {
-    const { notified } = await sendAlert(
-      url,
-      { title: 'Searchkeep alerts work', body: 'This is a test. Real alerts arrive the same way.', type: 'test' },
-      f,
-    );
-    await record({ at, ok: true, type: 'test' });
-    return { sent: true, notified };
+    const res = await sendAlert(channel.url, { title: 'Test alert', body: 'Searchkeep alerts are working.', type: 'test' }, ctx.fetch);
+    await record({ ok: true });
+    return res;
   } catch (err) {
-    await record({ at, ok: false, type: 'test', error: (err as Error).message });
+    await record({ ok: false, error: (err as Error).message });
     throw err;
   }
 }
 
 /**
  * The deployment locked itself, so nothing syncs. Sent once per lock: only when an earlier pass was
- * ready. Does nothing without a webhook.
+ * ready. Does nothing without a channel.
  */
 export async function alertLocked(ctx: AlertContext): Promise<void> {
-  if (!ctx.config.alerts.webhookUrl) return;
+  const channels = await loadChannels(ctx);
+  if (channels.length === 0) return;
   const state = await loadState(ctx.store);
   if (!state.ready) return;
-  await deliver(ctx, state, [
+  await deliver(ctx, channels, state, [
     {
       message: {
         title: 'Searchkeep is locked',
-        body: 'Its Cloudflare Access setup no longer passes the checks, so syncing has stopped. Open your dashboard to see what to fix.',
+        body: 'Syncing has stopped. Check your Cloudflare Access setup.',
         type: 'locked',
       },
       sent: () => (state.ready = false),
@@ -158,10 +250,11 @@ interface Pending {
   sent: () => void;
 }
 
-/** Checks for problems after a scheduled sync and sends what is new. Does nothing without a webhook. */
+/** Checks for problems after a scheduled sync and sends what is new. Does nothing without a channel. */
 export async function runAlerts(ctx: AlertContext): Promise<number> {
   const { store, config, now = new Date() } = ctx;
-  if (!config.alerts.webhookUrl) return 0;
+  const channels = await loadChannels(ctx);
+  if (channels.length === 0) return 0;
   const state = await loadState(store);
   const before = JSON.stringify(state);
   state.ready = true;
@@ -172,24 +265,39 @@ export async function runAlerts(ctx: AlertContext): Promise<number> {
     for (const site of config.sites) pending.push(...(await clicksDrop(store, site, state, now)));
     for (const app of config.apps) pending.push(...(await lowReviews(store, app, state, now)));
   }
-  return deliver(ctx, state, pending, before);
+  return deliver(ctx, channels, state, pending, before);
 }
 
-/** Sends in order and stops at the first failure; what was not delivered is found again later. */
-async function deliver(ctx: AlertContext, state: AlertState, pending: Pending[], before?: string): Promise<number> {
+/**
+ * Sends each alert to every channel. One that reached any channel counts as sent, so a broken
+ * channel does not repeat alerts on the others; when none took it, it is found again later.
+ */
+async function deliver(
+  ctx: AlertContext,
+  channels: AlertChannel[],
+  state: AlertState,
+  pending: Pending[],
+  before?: string,
+): Promise<number> {
   const at = (ctx.now ?? new Date()).toISOString();
   let sent = 0;
   for (const p of pending) {
-    try {
-      await sendAlert(ctx.config.alerts.webhookUrl!, p.message, ctx.fetch);
-    } catch (err) {
-      state.last = { at, ok: false, type: p.message.type, error: (err as Error).message };
+    const { type } = p.message;
+    const outcomes = await Promise.all(
+      channels.map((c) =>
+        sendAlert(c.url, p.message, ctx.fetch).then(
+          (): AlertDelivery => ({ at, ok: true, type }),
+          (err: Error): AlertDelivery => ({ at, ok: false, type, error: err.message }),
+        ),
+      ),
+    );
+    state.last = Object.fromEntries(channels.map((c, i) => [c.id, outcomes[i]!]));
+    if (!outcomes.some((o) => o.ok)) {
       // Look at the data again on the next pass instead of in an hour.
       delete state.checkedAt;
       break;
     }
     p.sent();
-    state.last = { at, ok: true, type: p.message.type };
     sent += 1;
   }
   const after = JSON.stringify(state);
@@ -223,8 +331,8 @@ function failingSources(backoff: BackoffMap, state: AlertState, config: Searchke
     .filter(([source]) => !known[source])
     .map(([source, affected]) => ({
       message: {
-        title: `${SOURCE_NAMES[source]} sync keeps failing`,
-        body: `Affected: ${listNames([...affected])}. Open Settings → Setup checks in your dashboard for the cause.`,
+        title: `${SOURCE_NAMES[source]} sync is failing`,
+        body: `For ${listNames([...affected])}.`,
         type: 'sync_failing',
       },
       sent: () => (known[source] = { at: now.toISOString() }),
@@ -259,8 +367,8 @@ async function clicksDrop(store: Store, site: SiteConfig, state: AlertState, now
   return [
     {
       message: {
-        title: `${site.domain}: Google clicks down ${drop}%`,
-        body: `${clicks} clicks from ${week.start} to ${week.end}, against ${earlier} the week before.`,
+        title: `${site.domain}: clicks down ${drop}%`,
+        body: `${earlier} → ${clicks} Google clicks, week over week.`,
         type: 'clicks_drop',
       },
       sent: () => (known[site.id] = today),
@@ -290,8 +398,8 @@ async function lowReviews(store: Store, app: AppConfig, state: AlertState, now: 
   return [
     {
       message: {
-        title: `${app.name}: ${fresh.length === 1 ? 'new low-star review' : `${fresh.length} new low-star reviews`}`,
-        body: `${fresh.length === 1 ? '' : 'Newest: '}${first.rating}★ on ${first.store === 'apple' ? 'the App Store' : 'Google Play'}${title ? `, “${title}”` : ''}.`,
+        title: `${app.name}: ${fresh.length === 1 ? `new ${first.rating}★ review` : `${fresh.length} new low-star reviews`}`,
+        body: title ? `“${title}”` : `On ${first.store === 'apple' ? 'the App Store' : 'Google Play'}.`,
         type: 'low_reviews',
       },
       sent: () => (known[app.id] = ids),

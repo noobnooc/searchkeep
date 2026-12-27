@@ -70,7 +70,7 @@ export interface SearchkeepConfig {
     /** Only this ad account (APPLE_ADS_ACCOUNT_ID); default every account the credentials see. */
     accountId: string | null;
   };
-  /** Opt-in alerts: the webhook they are posted to (ALERT_WEBHOOK_URL). Treat it as a secret. */
+  /** An alert channel set as a secret (ALERT_WEBHOOK_URL), besides those added in the dashboard. */
   alerts: { webhookUrl: string | null };
   brandRegex: string | null;
   enableWrites: boolean;
@@ -310,17 +310,21 @@ export function vendorNumber(raw: string | null, errors: string[]): string | nul
   return v;
 }
 
-/** An https URL for alerts. The error never repeats the value: the URL usually contains a token. */
-function alertWebhook(raw: string | null, errors: string[]): string | null {
-  if (!raw) return null;
+/** A usable https URL for alerts, or null. */
+export function alertWebhookUrl(raw: string): string | null {
   try {
-    const url = new URL(raw);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+    const url = new URL(raw.trim());
+    return url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 2_000 ? url.href : null;
   } catch {
-    // reported below
+    return null;
   }
-  errors.push('ALERT_WEBHOOK_URL must be an https:// URL without a user name or password.');
-  return null;
+}
+
+/** ALERT_WEBHOOK_URL. The error never repeats the value: the URL usually contains a token. */
+function alertWebhook(raw: string | null, errors: string[]): string | null {
+  const url = raw && alertWebhookUrl(raw);
+  if (raw && !url) errors.push('ALERT_WEBHOOK_URL must be an https:// URL without a user name or password.');
+  return url || null;
 }
 
 export function loadConfig(env: RawEnv): SearchkeepConfig {

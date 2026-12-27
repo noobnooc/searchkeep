@@ -213,6 +213,32 @@ describe('cron', () => {
     expect(await scheduledSync(env)).toMatch(/locked: policy_too_broad/);
     expect(await new D1Store(env.DB).getMeta(READY_FLAG_KEY)).toBeNull();
   });
+  it('alerts a channel added in the dashboard', async () => {
+    const env = await makeEnv();
+    const access = globalThis.fetch;
+    const posted: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).startsWith('https://hook.')) return access(input, init);
+      posted.push(String(input));
+      return new Response('ok');
+    });
+    const headers = { 'cf-access-jwt-assertion': await jwt(), 'content-type': 'application/json' };
+    const url = 'https://hook.example.com/t/token';
+    const added = await call(env, '/api/alerts', { method: 'POST', headers, body: JSON.stringify({ type: 'webhook', url }) });
+    expect(added.status).toBe(200);
+    const { channel } = (await added.json()) as { channel: { id: string } };
+    expect((await call(env, `/api/alerts/${channel.id}/test`, { method: 'POST', headers })).status).toBe(200);
+    expect(await (await call(env, '/api/alerts', { headers })).text()).not.toContain('token');
+    await scheduledSync(env);
+    accessApp.policies = [{ id: 'p1', decision: 'allow', include: [{ everyone: {} }] }];
+    resetAccessCaches();
+    expect(await scheduledSync(env)).toMatch(/^locked/);
+    expect(posted).toEqual([url, url]);
+    accessApp.policies = [{ id: 'p1', decision: 'allow', include: [{ email: { email: 'owner@acme.com' } }] }];
+    resetAccessCaches();
+    expect((await call(env, `/api/alerts/${channel.id}`, { method: 'DELETE', headers })).status).toBe(200);
+    expect(await (await call(env, '/api/alerts', { headers })).json()).toEqual({ channels: [] });
+  });
   it('posts an alert when it locks, and a failing webhook does not stop the sync', async () => {
     const hook = 'https://hook.example.com/t/token';
     const env = await makeEnv({ ALERT_WEBHOOK_URL: hook });
@@ -228,7 +254,9 @@ describe('cron', () => {
     expect(await scheduledSync(env)).toMatch(/^(ok|skipped|partial):/);
     expect(posted).toEqual([]);
     const status = await (await call(env, '/api/alerts', { headers })).text();
-    expect(JSON.parse(status)).toEqual({ enabled: true, host: 'hook.example.com', last: null });
+    expect(JSON.parse(status)).toEqual({
+      channels: [{ id: 'secret', type: 'webhook', host: 'hook.example.com', origin: 'secret', last: null }],
+    });
     resetAccessCaches();
     accessApp.policies = [{ id: 'p1', decision: 'allow', include: [{ everyone: {} }] }];
     expect(await scheduledSync(env)).toMatch(/^locked/);

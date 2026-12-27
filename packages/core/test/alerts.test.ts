@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addAlertChannel,
   addDays,
+  ALERT_CHANNELS_KEY,
   ALERT_STATE_KEY,
   alertLocked,
-  alertStatus,
+  listAlertChannels,
   loadConfig,
+  MAX_ALERT_CHANNELS,
+  removeAlertChannel,
   runAlerts,
   sendTestAlert,
   syncKeys,
@@ -34,6 +38,7 @@ function setup(env: Record<string, string> = {}) {
   const store = {
     getMeta: async (k: string) => meta.get(k) ?? null,
     setMeta: async (k: string, v: string) => void meta.set(k, v),
+    deleteMeta: async (k: string) => void meta.delete(k),
     latestDate: async () => (data.clicks.length ? data.latest : null),
     queryPerformance: async () =>
       data.clicks.map((clicks, i) => ({
@@ -47,11 +52,12 @@ function setup(env: Record<string, string> = {}) {
       data.reviews.filter((r) => q.ratings!.includes(r.rating)).map((r) => ({ ...r, store: 'apple' })),
   } as unknown as Store;
   const sent: AlertMessage[] = [];
-  let answer = () => Response.json({ notificationTriggered: true });
+  const urls: string[] = [];
+  let answer = (_url: string) => Response.json({ notificationTriggered: true });
   const f = (async (url: string, init: RequestInit) => {
-    expect(url).toBe(URL_WITH_TOKEN);
     expect(init.redirect).toBe('manual');
-    const res = answer();
+    const res = answer(url);
+    urls.push(url);
     if (res.ok) sent.push(JSON.parse(String(init.body)) as AlertMessage);
     return res;
   }) as unknown as typeof fetch;
@@ -61,13 +67,14 @@ function setup(env: Record<string, string> = {}) {
     meta,
     data,
     sent,
+    urls,
     fail: (status: number | null) => {
       answer = () => (status ? new Response('no', { status }) : Response.json({ notificationTriggered: true }));
     },
-    respond: (fn: () => Response) => (answer = fn),
+    respond: (fn: (url: string) => Response) => (answer = fn),
     run: (now = T0) => runAlerts({ store, config, now, fetch: f }),
     lock: (now = T0) => alertLocked({ store, config, now, fetch: f }),
-    test: () => sendTestAlert({ store, config, now: T0, fetch: f }),
+    test: (id = 'secret') => sendTestAlert({ store, config, now: T0, fetch: f }, id),
     backoff: (failures: number, until = later(1), reason = 'HTTP 403 for robot@acme.example') =>
       meta.set(syncKeys.backoff, JSON.stringify({ 'task:gsc.search_analytics|acme': { until: until.toISOString(), failures, reason } })),
   };
@@ -107,7 +114,7 @@ describe('failing sync', () => {
     t.backoff(6, later(4));
     await t.run(later(2));
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]).toMatchObject({ type: 'sync_failing', title: 'Search Console sync keeps failing' });
+    expect(t.sent[0]).toMatchObject({ type: 'sync_failing', title: 'Search Console sync is failing' });
     expect(t.sent[0]!.body).toContain('acme.com');
     expect(JSON.stringify(t.sent)).not.toContain('robot@');
   });
@@ -158,8 +165,8 @@ describe('clicks drop', () => {
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0]).toEqual({
       type: 'clicks_drop',
-      title: 'acme.com: Google clicks down 50%',
-      body: '70 clicks from 2026-12-02 to 2026-12-08, against 140 the week before.',
+      title: 'acme.com: clicks down 50%',
+      body: '140 → 70 Google clicks, week over week.',
     });
   });
 
@@ -188,7 +195,7 @@ describe('low-star reviews', () => {
     t.data.reviews = [{ id: 'new', rating: 2, title: 'Crashes' }, { id: 'nice', rating: 5, title: 'Nice' }, ...t.data.reviews];
     await t.run(later(1));
     await t.run(later(2));
-    expect(t.sent).toEqual([{ type: 'low_reviews', title: 'Acme: new low-star review', body: '2★ on the App Store, “Crashes”.' }]);
+    expect(t.sent).toEqual([{ type: 'low_reviews', title: 'Acme: new 2★ review', body: '“Crashes”' }]);
   });
 });
 
@@ -210,27 +217,72 @@ describe('delivery', () => {
     t.data.clicks = [...week(20), ...week(10)];
     t.fail(500);
     expect(await t.run()).toBe(0);
-    const status = await alertStatus(t);
-    expect(status).toMatchObject({ enabled: true, host: 'hook.example.com', last: { ok: false, type: 'clicks_drop' } });
-    expect(JSON.stringify(status)).not.toContain('secret-token');
+    const list = await listAlertChannels(t);
+    expect(list.channels).toMatchObject([{ id: 'secret', host: 'hook.example.com', last: { ok: false, type: 'clicks_drop' } }]);
+    expect(JSON.stringify(list)).not.toContain('secret-token');
     t.fail(null);
     expect(await t.run(later(0.25))).toBe(1);
-    expect((await alertStatus(t)).last).toMatchObject({ ok: true });
+    expect((await listAlertChannels(t)).channels[0]!.last).toMatchObject({ ok: true });
   });
 
   it('refuses redirects', async () => {
     const t = setup();
     t.respond(() => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } }));
-    await expect(t.test()).rejects.toMatchObject({ code: 'upstream', message: 'The alert webhook answered HTTP 302.' });
+    await expect(t.test()).rejects.toMatchObject({ code: 'upstream', message: 'The webhook answered HTTP 302.' });
+  });
+});
+
+describe('channels added in the dashboard', () => {
+  const NO_SECRET = { ALERT_WEBHOOK_URL: '' };
+  const ECHOBELL = 'https://hook.echobell.one/t/bell-token';
+
+  it('are validated, listed without their URL and removed', async () => {
+    const t = setup(NO_SECRET);
+    for (const url of ['', 'http://a.example/x', 'nope', undefined])
+      await expect(addAlertChannel(t, { url })).rejects.toMatchObject({ code: 'bad_request' });
+    await expect(addAlertChannel(t, { type: 'echobell', url: URL_WITH_TOKEN })).rejects.toThrow(/hook\.echobell\.one/);
+    const { channel } = await addAlertChannel(t, { type: 'webhook', url: ` ${URL_WITH_TOKEN} ` });
+    expect(channel).toMatchObject({ type: 'webhook', host: 'hook.example.com', origin: 'dashboard' });
+    await expect(addAlertChannel(t, { url: URL_WITH_TOKEN })).rejects.toThrow(/already/);
+    expect(JSON.stringify(await listAlertChannels(t))).not.toContain('secret-token');
+    await t.test(channel.id);
+    await removeAlertChannel(t, channel.id);
+    expect((await listAlertChannels(t)).channels).toEqual([]);
+    expect(t.meta.has(ALERT_CHANNELS_KEY) || t.meta.has(ALERT_STATE_KEY)).toBe(false);
+    await expect(t.test(channel.id)).rejects.toMatchObject({ code: 'not_found' });
   });
 
-  it('a test says whether the service notified anyone, when it tells', async () => {
+  it('are limited in number, and the one from the secret stays there', async () => {
     const t = setup();
-    expect(await t.test()).toEqual({ sent: true, notified: true });
+    for (let i = 0; i < MAX_ALERT_CHANNELS; i++) await addAlertChannel(t, { url: `https://a.example/${i}` });
+    await expect(addAlertChannel(t, { url: 'https://a.example/more' })).rejects.toThrow(/up to/);
+    await expect(removeAlertChannel(t, 'secret')).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('all get an alert, and a broken one does not repeat it on the others', async () => {
+    const t = setup(NO_SECRET);
+    await addAlertChannel(t, { url: 'https://good.example/x' });
+    await addAlertChannel(t, { url: 'https://bad.example/x' });
+    t.respond((url) => (url.includes('bad') ? new Response('no', { status: 500 }) : new Response('ok')));
+    t.backoff(5);
+    expect(await t.run()).toBe(1);
+    await t.run(later(0.25));
+    expect(t.urls).toEqual(['https://good.example/x', 'https://bad.example/x']);
+    expect((await listAlertChannels(t)).channels.map((c) => c.last?.ok)).toEqual([true, false]);
+  });
+
+  it('Echobell: says when nobody was notified, and keeps what can wait from ringing', async () => {
+    const t = setup(NO_SECRET);
+    const { channel } = await addAlertChannel(t, { type: 'echobell', url: ECHOBELL });
+    expect(channel.type).toBe('echobell');
+    expect(await t.test(channel.id)).toEqual({ notified: true });
     t.respond(() => Response.json({ notificationTriggered: false }));
-    expect(await t.test()).toEqual({ sent: true, notified: false });
-    t.respond(() => new Response('ok'));
-    expect(await t.test()).toEqual({ sent: true, notified: null });
-    await expect(setup({ ALERT_WEBHOOK_URL: '' }).test()).rejects.toMatchObject({ code: 'not_configured' });
+    expect(await t.test(channel.id)).toEqual({ notified: false });
+    t.data.clicks = [...week(20), ...week(10)];
+    t.backoff(5);
+    await t.run();
+    const byType = Object.fromEntries(t.sent.map((m) => [m.type, m]));
+    expect(byType.clicks_drop).toMatchObject({ notificationType: 'active' });
+    expect(byType.sync_failing).not.toHaveProperty('notificationType');
   });
 });

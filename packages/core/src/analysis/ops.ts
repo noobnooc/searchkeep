@@ -1,3 +1,4 @@
+import { listAlertChannels } from '../alerts.js';
 import { findSite, SearchkeepError, segmentsEnabled, webAnalyticsAccountId } from '../config.js';
 import { safeMessage } from '../errors.js';
 import { SourceError } from '../http.js';
@@ -284,13 +285,14 @@ export async function setupStatus(ctx: OpsContext, p: { readiness: ReadinessRepo
     status: 'ok',
     detail: config.enableWrites ? 'Enabled (submit_sitemap and reply_review allowed).' : 'Disabled (read-only, default).',
   });
+  const { channels } = await listAlertChannels(ctx);
   add({
     id: 'config.alerts',
-    label: 'Alerts (ALERT_WEBHOOK_URL, opt-in)',
-    status: config.alerts.webhookUrl ? 'ok' : 'skipped',
-    detail: config.alerts.webhookUrl
-      ? 'On: posted to your webhook when syncing keeps failing or locks, clicks drop sharply, or an app gets a low-star review. Send a test from Settings → Alerts.'
-      : 'Off. To get problems pushed to your phone, set ALERT_WEBHOOK_URL to a webhook that takes JSON with title and body, for example an Echobell channel (see Settings → Alerts).',
+    label: 'Alerts',
+    status: channels.length === 0 ? 'skipped' : channels.some((c) => c.last && !c.last.ok) ? 'warn' : 'ok',
+    detail: channels.length
+      ? channels.map((c) => `${c.host}${c.last && !c.last.ok ? `: ${c.last.error}` : ''}`).join(', ')
+      : 'Off. Add a channel in Settings → Alerts.',
   });
   if (anyPlay)
     add({

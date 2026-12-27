@@ -1,161 +1,236 @@
 <script lang="ts">
-  // Opt-in alerts: whether a webhook is set, what is sent, how to receive it on a phone, and a test.
+  // Alert channels: any webhook, or Echobell. Add, test and remove them.
   import Card from '../../components/Card.svelte';
-  import CopyButton from '../../components/CopyButton.svelte';
+  import EmptyState from '../../components/EmptyState.svelte';
   import ErrorBanner from '../../components/ErrorBanner.svelte';
   import Icon from '../../components/Icon.svelte';
   import Pill from '../../components/Pill.svelte';
+  import Segmented from '../../components/Segmented.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
-  import { apiUrl, request } from '../../lib/api';
+  import { request } from '../../lib/api';
   import { dateTime, timeAgo } from '../../lib/format';
   import { resource } from '../../lib/resource.svelte';
-  import type { AlertStatusResponse, AlertTestResponse } from '../../lib/types';
+  import type { AlertChannel, AlertChannelsResponse, AlertChannelType } from '../../lib/types';
 
-  const status = resource<AlertStatusResponse>(() => apiUrl('/api/alerts'));
-  const enabled = $derived(Boolean(status.data?.enabled));
-  const last = $derived(status.data?.last ?? null);
+  const list = resource<AlertChannelsResponse>(() => '/api/alerts');
+  const channels = $derived(list.data?.channels ?? []);
 
-  let testing = $state(false);
-  let result = $state.raw<AlertTestResponse | null>(null);
-  let testError = $state.raw<unknown>(null);
+  let form = $state<{ type: AlertChannelType; url: string } | null>(null);
+  /** The channel (or `new`) a request is running for. */
+  let busy = $state<string | null>(null);
+  let notice = $state<string | null>(null);
+  let error = $state.raw<unknown>(null);
 
-  async function sendTest() {
-    testing = true;
-    result = null;
-    testError = null;
+  const NAMES: Record<AlertChannelType, string> = { webhook: 'Webhook', echobell: 'Echobell' };
+
+  async function run(id: string, fn: () => Promise<string | null>) {
+    busy = id;
+    notice = null;
+    error = null;
     try {
-      result = await request<AlertTestResponse>('/api/alerts/test', { method: 'POST' });
+      notice = await fn();
     } catch (err) {
-      testError = err;
+      error = err;
     } finally {
-      testing = false;
-      status.reload();
+      busy = null;
+      list.reload();
     }
   }
 
-  const SECRET = 'ALERT_WEBHOOK_URL';
-  const EVENTS = [
-    { title: 'Sync keeps failing', text: 'A source has refused or failed several times in a row, for hours.' },
-    { title: 'Searchkeep is locked', text: 'The Cloudflare Access setup no longer passes, so syncing stopped.' },
-    { title: 'Clicks drop', text: 'Google clicks of a site fell by 30% or more from one week to the next.' },
-    { title: 'Low-star reviews', text: 'One of your apps got a new review with one or two stars.' },
-  ];
+  function add(e: SubmitEvent) {
+    e.preventDefault();
+    const body = JSON.stringify(form);
+    void run('new', async () => {
+      await request('/api/alerts', { method: 'POST', body, contentType: 'application/json' });
+      form = null;
+      return 'Channel added. Send a test to check it.';
+    });
+  }
+
+  const test = (c: AlertChannel) =>
+    run(c.id, async () => {
+      const { notified } = await request<{ notified: boolean }>(`/api/alerts/${encodeURIComponent(c.id)}/test`, { method: 'POST' });
+      return notified ? 'Test sent.' : 'Echobell notified nobody. Check that you subscribe to the channel.';
+    });
+
+  function remove(c: AlertChannel) {
+    if (!window.confirm(`Stop sending alerts to ${c.host}?`)) return;
+    void run(c.id, async () => {
+      await request(`/api/alerts/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+      return null;
+    });
+  }
+
+  const open = () => {
+    form = { type: 'webhook', url: '' };
+    notice = null;
+    error = null;
+  };
 </script>
 
-<Card title="Alerts" subtitle="Problems worth acting on, pushed to a webhook you choose. Off until you set one." id="settings-alerts" busy={status.loading && Boolean(status.data)}>
+{#snippet addButton()}
+  <button class="btn primary sm" onclick={open}><Icon name="plus" size={14} /> Add channel</button>
+{/snippet}
+
+<Card title="Alerts" subtitle="Get notified when something needs you." id="settings-alerts">
   {#snippet actions()}
-    {#if status.data}<Pill tone={enabled ? 'ok' : 'neutral'}>{enabled ? 'On' : 'Off'}</Pill>{/if}
-    {#if enabled}
-      <button class="btn sm" onclick={sendTest} disabled={testing}><Icon name="bell" size={14} /> {testing ? 'Sending…' : 'Send a test'}</button>
-    {/if}
+    {#if !form && channels.length}{@render addButton()}{/if}
   {/snippet}
-  {#if status.error}
-    <ErrorBanner error={status.error} retry={status.reload} />
-  {:else if !status.data}
-    <Skeleton kind="table" rows={4} />
-  {:else}
-    <div class="stack">
-      {#if testError}
-        <ErrorBanner error={testError} title="The test did not arrive" />
-      {:else if result}
-        <p class="result" role="status">
-          {result.notified === false
-            ? 'The webhook took the test but notified nobody. Check that you subscribe to the channel and that its conditions let the test through.'
-            : 'Test sent. It should arrive within seconds.'}
-        </p>
-      {/if}
-      {#if enabled}
-        <p class="muted">
-          Sent to <code>{status.data.host}</code>.
-          {#if last}
-            Last alert <span title={dateTime(last.at)}>{timeAgo(last.at)}</span>: {last.ok ? 'delivered' : `not delivered (${last.error})`}
+
+  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  {#if error}<div class="mb"><ErrorBanner {error} title="That did not work" /></div>{/if}
+
+  {#if form}
+    <form onsubmit={add}>
+      <Segmented
+        label="Channel type"
+        size="sm"
+        options={[
+          { value: 'webhook', label: 'Webhook' },
+          { value: 'echobell', label: 'Echobell' },
+        ]}
+        value={form.type}
+        onchange={(v: AlertChannelType) => form && (form.type = v)} />
+      <div class="row">
+        <label for="af-url">Webhook URL</label>
+        <input
+          id="af-url"
+          class="input"
+          type="url"
+          placeholder={form.type === 'echobell' ? 'https://hook.echobell.one/t/…' : 'https://example.com/webhook'}
+          bind:value={form.url}
+          autocomplete="off"
+          spellcheck="false"
+          required />
+        <p class="hint">
+          {#if form.type === 'echobell'}
+            Notifications and calls on your phone. Copy the URL from your channel in
+            <a href="https://echobell.one" target="_blank" rel="noopener noreferrer">Echobell</a>, made by Searchkeep’s maintainer.
           {:else}
-            Nothing sent yet.
+            Receives a JSON POST with <code>title</code>, <code>body</code> and <code>type</code>.
           {/if}
         </p>
-      {/if}
-      <ul class="events">
-        {#each EVENTS as e (e.title)}
-          <li><strong>{e.title}</strong><span>{e.text}</span></li>
+      </div>
+      <div class="form-actions">
+        <button class="btn primary sm" type="submit" disabled={busy !== null || !form.url.trim()}>{busy === 'new' ? 'Adding…' : 'Add channel'}</button>
+        <button class="btn ghost sm" type="button" onclick={() => (form = null)} disabled={busy !== null}>Cancel</button>
+      </div>
+    </form>
+  {/if}
+
+  {#if list.data}
+    {#if channels.length}
+      <ul>
+        {#each channels as c (c.id)}
+          <li>
+            <div class="names">
+              <span class="name">{NAMES[c.type]}</span>
+              <span class="host">{c.host}</span>
+            </div>
+            {#if c.last}
+              <span title={c.last.error ?? dateTime(c.last.at)}><Pill tone={c.last.ok ? 'ok' : 'error'}>{c.last.ok ? 'Delivered' : 'Failed'} {timeAgo(c.last.at)}</Pill></span>
+            {/if}
+            <div class="ops">
+              <button class="btn sm" onclick={() => test(c)} disabled={busy !== null}>{busy === c.id ? 'Sending…' : 'Test'}</button>
+              {#if c.origin === 'dashboard'}
+                <button class="btn ghost sm icon" onclick={() => remove(c)} disabled={busy !== null} aria-label="Remove {c.host}" title="Remove"><Icon name="trash" size={14} /></button>
+              {:else}
+                <span class="hint" title="Set in the ALERT_WEBHOOK_URL Worker secret; change it there.">From secret</span>
+              {/if}
+            </div>
+          </li>
         {/each}
       </ul>
-    </div>
+    {:else if !form}
+      <EmptyState compact title="No channels yet" icon="bell">
+        <p>Send alerts to any webhook, or to your phone with Echobell.</p>
+        {#snippet actions()}{@render addButton()}{/snippet}
+      </EmptyState>
+    {/if}
+  {:else if list.error}
+    <ErrorBanner error={list.error} retry={list.reload} />
+  {:else}
+    <Skeleton rows={2} />
   {/if}
+
   {#snippet footer()}
-    <span>An alert names the site or app and the numbers behind it, or a review’s title. Queries, pages and credentials are never sent.</span>
+    <span>Sent when a sync keeps failing, Searchkeep locks, weekly clicks drop 30%, or an app gets a 1–2★ review.</span>
   {/snippet}
 </Card>
 
-{#if status.data && !enabled}
-  <Card title="Get alerts on your phone with Echobell" subtitle="Echobell turns webhooks into push notifications, or calls for what cannot wait. For iPhone, Apple Watch and Android.">
-    {#snippet actions()}
-      <a class="btn primary sm" href="https://echobell.one" target="_blank" rel="noopener noreferrer">Get Echobell <Icon name="external" size={13} /></a>
-    {/snippet}
-    <ol class="steps">
-      <li>In Echobell, create a channel, subscribe to it, and copy its webhook URL from the channel’s settings.</li>
-      <li>
-        <span>In Cloudflare, open your Worker’s <strong>Settings</strong> → <strong>Variables and Secrets</strong> and add the URL as a secret named</span>
-        <span class="secret"><code>{SECRET}</code><CopyButton text={SECRET} /></span>
-      </li>
-      <li>Reload this page and send a test.</li>
-    </ol>
-    {#snippet footer()}
-      <span>Echobell is made by the maintainer of Searchkeep. Any other https webhook that accepts JSON with <code>title</code> and <code>body</code> works too.</span>
-    {/snippet}
-  </Card>
-{/if}
-
 <style>
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  p {
-    margin: 0;
-    font-size: 13px;
-  }
-  .result {
+  .notice {
+    margin: 0 0 14px;
     padding: 9px 12px;
     border-radius: var(--radius-sm);
-    background: var(--neutral-wash);
-    color: var(--text);
+    background: var(--accent-wash);
+    color: var(--text-2);
+    font-size: 13px;
   }
-  .events {
+  .mb {
+    margin-bottom: 14px;
+  }
+  form {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+    padding: 16px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .row {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+    max-width: 520px;
+  }
+  label {
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-3);
+    line-height: 1.45;
+  }
+  .form-actions,
+  .ops {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 12px 24px;
   }
-  .events li {
+  li {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
   }
-  .events strong {
+  li:first-child {
+    border-top: 0;
+  }
+  .names {
+    display: grid;
+    flex: 1;
+    min-width: 140px;
+  }
+  .name {
+    font-size: 13.5px;
     font-weight: 550;
   }
-  .events span {
+  .host {
+    font-family: var(--mono);
+    font-size: 12px;
     color: var(--text-3);
-    font-size: 12.5px;
-  }
-  .steps {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 680px;
-    font-size: 13px;
-    color: var(--text-2);
-  }
-  .secret {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    vertical-align: middle;
+    overflow-wrap: anywhere;
   }
 </style>
