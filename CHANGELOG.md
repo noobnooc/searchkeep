@@ -135,8 +135,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 - `@cloudflare/puppeteer` (the Browser Run client behind the Bing and App Store fallback fetches)
   is updated to 3.0 (Puppeteer 26.1, Chrome 159). It needs Node.js compatibility, which the Worker
   already enables; nothing to do by hand.
-- `@cfworker/json-schema` is updated to 4.1.9 and `@modelcontextprotocol/sdk` to 1.32.3 (patch
-  releases); nothing to do by hand.
+- `@cfworker/json-schema` is updated to 4.2.0 and `@modelcontextprotocol/sdk` to 1.32.3; nothing to
+  do by hand.
 - `cross-spawn` (pulled in by the MCP SDK) is updated to 7.1.2, which clears two `pnpm audit`
   advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The Worker never spawns processes, so it
   was not exposed; nothing to do by hand.
@@ -164,12 +164,13 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   `contentMappers` entry in the dashboard's and website's `tsconfig.json`; the dashboard's
   `tsconfig.json` also loads the `vite/client` types for its CSS import. Development-only change:
   the Worker bundle is unchanged and there is nothing to do by hand.
-- `hono`, the Worker's HTTP router, is updated to 5.0.4 (major release). The Worker uses only
+- `hono`, the Worker's HTTP router, is updated to 5.0.5 (major release). The Worker uses only
   `Hono` and `Context` and none of the APIs or route shapes Hono 5 removed or rejects (`app.mount`,
   `hono/cloudflare-pages`, regex parameters, optional parameters after a wildcard). Hono 5 needs
   Node.js 22.12 or later, which the repository already requires. The release also fixes two
-  advisories (GHSA-4g8q-x826-x59j, GHSA-j3r2-rrfw-mq2r) in features Searchkeep does not use.
-  Nothing to do by hand.
+  advisories (GHSA-4g8q-x826-x59j, GHSA-j3r2-rrfw-mq2r) in features Searchkeep does not use, and
+  5.0.5 fixes three more, also in features it does not use (streamed `GET` bodies, `validator` and
+  `hono/jsx`). Nothing to do by hand.
 
 ### Added
 
