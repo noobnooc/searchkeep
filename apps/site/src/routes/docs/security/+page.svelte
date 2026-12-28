@@ -147,7 +147,8 @@ Cf-Access-Jwt-Assertion: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
 
 <h2 id="credentials">Credentials</h2>
 <ul>
-  <li>All credentials are Worker Secrets: encrypted at rest, write-only after creation, never in the repository.</li>
+  <li>The credentials for every data source and for Access are Worker Secrets: encrypted at rest, write-only after creation, never in the repository.</li>
+  <li>An alert webhook you add in the dashboard is stored in your D1 database, and the dashboard shows only its host. To keep it as a Worker Secret, set <code>ALERT_WEBHOOK_URL</code> instead.</li>
   <li>Searchkeep never logs secret values; <code>setup_status</code> reports presence only.</li>
   <li>The GSC service account is a <strong>Restricted</strong> user unless you opt into writes.</li>
   <li>The Cloudflare token has read permissions only.</li>

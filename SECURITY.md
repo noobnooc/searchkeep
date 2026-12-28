@@ -41,6 +41,9 @@ themselves (report those to the vendor).
 - All credentials (`CLOUDFLARE_API_TOKEN`, `GSC_PRIVATE_KEY`, `BING_API_KEY` and the rest) are
   **Worker Secrets** in the user's own Cloudflare account. They are never stored in the repository,
   in D1 or in logs, and they are never sent anywhere except to the API they belong to.
+- One exception: an alert webhook added in the dashboard is stored in the user's own D1 database, and
+  its URL usually contains a token. The dashboard shows only its host. To keep it as a Worker Secret,
+  set `ALERT_WEBHOOK_URL` instead.
 - No telemetry: a deployment never contacts a server run by the project.
 - Least privilege by default: the Cloudflare token is read-only; the GSC service account is a
   **Restricted** user unless the user enables sitemap submission; writes to external systems are off
@@ -56,4 +59,5 @@ themselves (report those to the vendor).
 
 If you suspect a credential has leaked: revoke it at its source (Cloudflare API Tokens page, the
 Google Cloud service account's **Keys** tab, Bing Webmaster Tools **API access**), create a new one,
-and update the Worker Secret.
+and update the Worker Secret. For an alert webhook added in the dashboard, remove the channel in
+**Settings** → **Alerts** and add the new URL.

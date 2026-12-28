@@ -39,8 +39,9 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
 
 <h2 id="where-config-lives">Where configuration lives</h2>
 <p>
-  All configuration is stored as <strong>Worker Secrets</strong> on your <code>searchkeep</code> Worker. None of it is
-  in the repository, which is what lets your fork stay identical to upstream and upgrade with “Sync fork”.
+  Configuration is stored as <strong>Worker Secrets</strong> on your <code>searchkeep</code> Worker. Sites, apps and alert
+  webhooks you add in the dashboard are stored in your D1 database instead. None of it is in the repository, which is
+  what lets your fork stay identical to upstream and upgrade with “Sync fork”.
 </p>
 <ul>
   <li>

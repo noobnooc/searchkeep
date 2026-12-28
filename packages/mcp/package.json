@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.9",
+    "@cfworker/json-schema": "^4.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@searchkeep/core": "workspace:*",
     "zod": "^4.1.0"
