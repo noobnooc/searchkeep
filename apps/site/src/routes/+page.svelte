@@ -172,7 +172,7 @@
               <span class="g-label"><Icon name={g.icon} size={14} />{g.label}</span>
               <ul>
                 {#each g.tools as t (t.name)}
-                  <li title={t.summary} class:write={!t.readOnly} class:used={usedInChat.has(t.name)}>
+                  <li title={t.summary} class={{ write: !t.readOnly, used: usedInChat.has(t.name) }}>
                     <code class="tname">{t.name}</code>
                     {#if !t.readOnly}<span class="wtag">write · off</span>{/if}
                   </li>
@@ -310,10 +310,10 @@
           {#each comparison as c (c.row)}
             <tr>
               <th scope="row">{c.row}</th>
-              <td class:good={c.sk.good} class:no={c.sk.no}>
+              <td class={{ good: c.sk.good, no: c.sk.no }}>
                 <span class="mark"><Icon name={c.sk.good ? 'check' : c.sk.no ? 'minus' : 'minus'} size={14} /></span>{c.sk.v}
               </td>
-              <td class:good={c.saas.good}>
+              <td class={{ good: c.saas.good }}>
                 <span class="mark"><Icon name={c.saas.good ? 'check' : 'minus'} size={14} /></span>{c.saas.v}
               </td>
             </tr>

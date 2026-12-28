@@ -68,7 +68,7 @@
       </div>
       <ul>
         {#each nav as item, i (item)}
-          <li class:active={i === 1}><span class="dot"></span>{item}</li>
+          <li class={{ active: i === 1 }}><span class="dot"></span>{item}</li>
         {/each}
       </ul>
       <div class="sync">
@@ -154,8 +154,8 @@
             <div class="tr">
               <span class="page">{r.page}</span>
               <span>{r.crawled}</span>
-              <span class:zero={r.cited === '0'}>{r.cited}</span>
-              <span class="c-ai" class:zero={r.ai === '0'}>{r.ai}</span>
+              <span class={{ zero: r.cited === '0' }}>{r.cited}</span>
+              <span class={['c-ai', { zero: r.ai === '0' }]}>{r.ai}</span>
               <span class="c-clicks">{r.clicks}</span>
               <span class="c-status"><span class="st {r.status}">{statusLabel[r.status]}</span></span>
             </div>

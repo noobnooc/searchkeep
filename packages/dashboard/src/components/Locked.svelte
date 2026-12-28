@@ -78,7 +78,7 @@
       <h2>Readiness checks</h2>
       <ul>
         {#each status.checks as c (c.id)}
-          <li class:fail={!c.ok}>
+          <li class={{ fail: !c.ok }}>
             <span class="mark">{#if c.ok}<Icon name="check" size={12} stroke={2.6} />{:else}<Icon name="x" size={12} stroke={2.6} />{/if}</span>
             <div>
               <span class="label">{c.label}</span>

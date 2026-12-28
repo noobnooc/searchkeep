@@ -17,11 +17,11 @@
   let failed = $state('');
 </script>
 
-<span class="avatar {size} {kind}" class:has-icon={loaded === src && src !== ''} aria-hidden="true">
+<span class={['avatar', size, kind, { 'has-icon': loaded === src && src !== '' }]} aria-hidden="true">
   {#if loaded !== src || !src}{letter}{/if}
   {#if src && failed !== src}
     {#key src}
-      <img {src} alt="" decoding="async" class:ready={loaded === src} onload={() => (loaded = src)} onerror={() => (failed = src)} />
+      <img {src} alt="" decoding="async" class={{ ready: loaded === src }} onload={() => (loaded = src)} onerror={() => (failed = src)} />
     {/key}
   {/if}
 </span>

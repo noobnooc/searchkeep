@@ -28,7 +28,7 @@
   {#each items as item (item.key)}
     <li title="{item.label}: {int(item.value)}">
       <span class="fill" style:width="{Math.max(0.5, (item.value / top) * 100)}%"></span>
-      <span class="label" class:mono={item.mono}>
+      <span class={['label', { mono: item.mono }]}>
         {#if item.color}<span class="dot" style:background={item.color}></span>{/if}
         <span class="truncate">{item.label}</span>
         {#if item.meta}<span class="meta">{item.meta}</span>{/if}

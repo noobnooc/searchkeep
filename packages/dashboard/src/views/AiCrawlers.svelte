@@ -114,7 +114,7 @@
 </script>
 
 {#snippet purposeCell(r: CrawlerRow)}
-  {@const p = purposeOf(r.purpose)}
+  {const p = $derived(purposeOf(r.purpose))}
   <span class="purpose"><i style:background={p?.color ?? 'var(--text-4)'}></i>{p?.label ?? r.purpose ?? 'Unknown'}</span>
 {/snippet}
 

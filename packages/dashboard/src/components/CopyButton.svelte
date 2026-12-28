@@ -38,7 +38,7 @@
   }
 </script>
 
-<button class="btn sm copy" class:copied onclick={copy} aria-label="{label}: {text}">
+<button class={['btn', 'sm', 'copy', { copied }]} onclick={copy} aria-label="{label}: {text}">
   <Icon name={copied ? 'check' : 'copy'} size={13} />
   <span aria-live="polite">{copied ? 'Copied' : label}</span>
 </button>

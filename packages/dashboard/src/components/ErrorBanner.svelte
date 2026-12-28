@@ -14,7 +14,7 @@
   const heading = $derived(title ?? (code === 'not_configured' ? 'Not configured yet' : code === 'network' ? 'Connection problem' : 'Could not load this data'));
 </script>
 
-<div class="banner" class:info={code === 'not_configured'} role="alert">
+<div class={['banner', { info: code === 'not_configured' }]} role="alert">
   <Icon name={code === 'not_configured' ? 'info' : 'alert'} size={16} />
   <div class="text">
     <strong>{heading}</strong>

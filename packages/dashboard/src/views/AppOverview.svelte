@@ -230,11 +230,11 @@
   <div class="stack">
     {#if !perf.loading}<ShareNudge subject={share} id="app:{ui.appId}" />{/if}
     {#each stores as s (s.store)}
-      {@const t = trend(s.store)}
+      {const t = $derived(trend(s.store))}
       <Card title={STORE_LABEL[s.store]} subtitle={s.store === 'apple' ? 'Impressions → product page → first-time download' : 'Store listing visitors → acquisitions'} busy={perf.loading}>
         <div class="kpis">
           {#each KPIS[s.store] as k (k.key)}
-            {@const st = stat(k, s.current, s.previous)}
+            {const st = $derived(stat(k, s.current, s.previous))}
             <Stat label={k.label} value={st.value} delta={st.delta} sub={st.sub} />
           {/each}
         </div>
@@ -242,7 +242,7 @@
           <h3 class="kpi-group">{VALUE_KPIS[s.store].title}{s.currency ? ` · ${s.currency}` : ''}</h3>
           <div class="kpis">
             {#each VALUE_KPIS[s.store].kpis as k (k.key)}
-              {@const st = stat(k, s.current, s.previous, s.currency)}
+              {const st = $derived(stat(k, s.current, s.previous, s.currency))}
               <Stat label={k.label} value={st.value} delta={st.delta} sub={st.sub} />
             {/each}
           </div>
@@ -263,7 +263,7 @@
       <Card title="Google Play subscriptions" subtitle="New, canceled and active subscriptions" busy={subs.loading}>
         <div class="kpis">
           {#each SUB_KPIS as k (k.key)}
-            {@const st = subStat(k, subs.data.current, subs.data.previous)}
+            {const st = $derived(subStat(k, subs.data.current, subs.data.previous))}
             <Stat label={k.label} value={st.value} delta={st.delta} sub={st.sub} />
           {/each}
         </div>
@@ -313,13 +313,13 @@
                 <tr>
                   <th scope="row"><span class="region">{regionName(row.territory)}</span> <span class="code">{row.territory}</span></th>
                   {#each chartTable.columns as col (col.key)}
-                    {@const c = row.cells.get(col.key)}
+                    {const c = $derived(row.cells.get(col.key))}
                     <td>
                       {#if !c}
                         <span class="muted" title="Not checked in this storefront">·</span>
                       {:else if c.rank}
                         <Pill tone="ok" icon={null}>#{c.rank}</Pill>
-                        {@const m = movement(c)}
+                        {const m = $derived(movement(c))}
                         {#if m}<span class="move {m.tone}" title={m.title}>{m.text}</span>{/if}
                       {:else}
                         <span class="muted" title="Not in the top 100">—</span>

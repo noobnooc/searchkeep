@@ -59,14 +59,12 @@
       <tr>
         {#each columns as col (col.key)}
           <th
-            class:right={col.align === 'right'}
-            class:grow={col.grow}
-            class:hide-sm={col.hideOnMobile}
+            class={{ right: col.align === 'right', grow: col.grow, 'hide-sm': col.hideOnMobile }}
             style:width={col.width}
             aria-sort={sort?.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
             title={col.title}>
             {#if col.sortable}
-              <button class="th-btn" class:active={sort?.key === col.key} onclick={() => toggle(col)}>
+              <button class={['th-btn', { active: sort?.key === col.key }]} onclick={() => toggle(col)}>
                 <span>{col.label}</span>
                 <span class="sort-ind" aria-hidden="true">
                   {#if sort?.key === col.key}
@@ -85,8 +83,8 @@
       {#each visible as row, i (rowKey ? rowKey(row, i) : i)}
         <tr class={rowClass?.(row) ?? ''}>
           {#each columns as col (col.key)}
-            {@const bar = col.bar?.(row)}
-            <td class:right={col.align === 'right'} class:grow={col.grow} class:hide-sm={col.hideOnMobile} class:num={col.align === 'right'}>
+            {const bar = $derived(col.bar?.(row))}
+            <td class={{ right: col.align === 'right', grow: col.grow, 'hide-sm': col.hideOnMobile, num: col.align === 'right' }}>
               {#if col.render}
                 {@render col.render(row)}
               {:else}

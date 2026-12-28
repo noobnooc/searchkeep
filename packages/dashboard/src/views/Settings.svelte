@@ -104,7 +104,7 @@
       <div class="group">
         <div class="heading">{g.heading}</div>
         {#each g.items as item (item.id)}
-          {@const b = badge(item.id)}
+          {const b = $derived(badge(item.id))}
           <a href={href('settings', item.id)} aria-current={section === item.id ? 'page' : undefined}>
             <Icon name={item.icon} size={15} />
             <span class="label">{item.label}</span>

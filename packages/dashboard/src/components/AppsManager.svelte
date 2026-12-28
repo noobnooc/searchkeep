@@ -246,8 +246,8 @@
   {:else}
     <ul class="apps">
       {#each ui.apps as a (a.id)}
-        {@const pill = reportsPill(a)}
-        <li class:editing={form?.mode === 'edit' && form.id === a.id}>
+        {const pill = $derived(reportsPill(a))}
+        <li class={{ editing: form?.mode === 'edit' && form.id === a.id }}>
           <div class="who">
             <AppIcon app={a} size="lg" />
             <div class="names">

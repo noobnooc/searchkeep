@@ -29,7 +29,7 @@
   }
 </script>
 
-<div class="seg {size}" class:disabled role="radiogroup" aria-label={label} tabindex="-1" {onkeydown}>
+<div class={['seg', size, { disabled }]} role="radiogroup" aria-label={label} tabindex="-1" {onkeydown}>
   {#each options as o (o.value)}
     <button
       type="button"

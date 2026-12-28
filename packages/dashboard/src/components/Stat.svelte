@@ -36,7 +36,7 @@
   let { label, value, delta: d = null, sub, spark, size = 'md', empty = false }: Props = $props();
 </script>
 
-<div class="stat {size}" class:empty>
+<div class={['stat', size, { empty }]}>
   <div class="label">{label}</div>
   <div class="value-row">
     <span class="value">{value}</span>

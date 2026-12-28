@@ -130,11 +130,11 @@
                 </span>
               </th>
               {#each DATASETS as ds (ds)}
-                {@const d = s.datasets.find((x) => x.dataset === ds)}
+                {const d = $derived(s.datasets.find((x) => x.dataset === ds))}
                 <td title={d?.message}>
                   {#if d}
                     <ProgressBar value={d.state === 'waiting' ? 0 : d.percent} tone={datasetTone(d)} label="{s.domain} {DATASET_LABEL[ds]}" />
-                    <span class="line" class:err={d.state === 'error'} class:warn={d.state === 'paused'}>{datasetLine(d)}</span>
+                    <span class={['line', { err: d.state === 'error', warn: d.state === 'paused' }]}>{datasetLine(d)}</span>
                     {#if d.state === 'error' && d.message}<span class="msg">{d.message}</span>{/if}
                   {:else}
                     <span class="muted">Not connected</span>
@@ -172,11 +172,11 @@
                   </span>
                 </th>
                 {#each appColumns as ds (ds)}
-                  {@const d = a.datasets.find((x) => x.dataset === ds)}
+                  {const d = $derived(a.datasets.find((x) => x.dataset === ds))}
                   <td title={d?.message}>
                     {#if d}
                       <ProgressBar value={d.state === 'waiting' ? 0 : d.percent} tone={datasetTone(d)} label="{a.name} {DATASET_LABEL[ds]}" />
-                      <span class="line" class:err={d.state === 'error'} class:warn={d.state === 'paused'}>{datasetLine(d)}</span>
+                      <span class={['line', { err: d.state === 'error', warn: d.state === 'paused' }]}>{datasetLine(d)}</span>
                       {#if d.state === 'error' && d.message}<span class="msg">{d.message}</span>{/if}
                     {:else}
                       <span class="muted">Not connected</span>

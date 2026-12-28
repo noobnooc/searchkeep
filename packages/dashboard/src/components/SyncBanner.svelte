@@ -51,7 +51,7 @@
 </script>
 
 {#if show && site && p}
-  <div class="banner" class:quiet={site.phase === 'history' || site.phase === 'done'} role="status">
+  <div class={['banner', { quiet: site.phase === 'history' || site.phase === 'done' }]} role="status">
     <div class="head">
       <Icon name="sync" size={16} class={site.phase === 'waiting' || site.phase === 'recent' ? 'spin-slow' : ''} />
       <div class="titles">
@@ -73,7 +73,7 @@
         <li title={d.message}>
           <div class="ds-head">
             <span class="ds-name">{DATASET_LABEL[d.dataset]}</span>
-            <span class="ds-line" class:err={d.state === 'error'} class:warn={d.state === 'paused'}>{datasetLine(d)}</span>
+            <span class={['ds-line', { err: d.state === 'error', warn: d.state === 'paused' }]}>{datasetLine(d)}</span>
           </div>
           <ProgressBar value={d.state === 'waiting' ? 0 : d.percent} tone={datasetTone(d)} label="{DATASET_LABEL[d.dataset]} sync progress" />
         </li>

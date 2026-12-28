@@ -154,7 +154,7 @@
   <section class="tool" id={t.name} aria-labelledby="{t.name}-title">
     <div class="tool-head">
       <h3 id="{t.name}-title"><code>{t.name}</code></h3>
-      <span class="tag" class:write={!t.readOnly}>{t.readOnly ? 'read-only' : 'write · off by default'}</span>
+      <span class={['tag', { write: !t.readOnly }]}>{t.readOnly ? 'read-only' : 'write · off by default'}</span>
     </div>
     <p>{@html md(t.description)}</p>
     {#if t.params.length}

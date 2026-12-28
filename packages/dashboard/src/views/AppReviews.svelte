@@ -124,7 +124,7 @@
           {#each reviews.data.reviews as r (`${r.store}-${r.id}`)}
             <li>
               <div class="head">
-                <span class="stars" class:low={r.rating <= 2} aria-label="{r.rating} stars">{stars(r.rating)}</span>
+                <span class={['stars', { low: r.rating <= 2 }]} aria-label="{r.rating} stars">{stars(r.rating)}</span>
                 {#if r.title}<strong class="title">{r.title}</strong>{/if}
                 {#if r.replied}<Pill tone="ok">Replied</Pill>{/if}
               </div>

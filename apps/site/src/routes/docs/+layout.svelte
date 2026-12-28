@@ -96,7 +96,7 @@
         <div class="toc-title">On this page</div>
         <ul>
           {#each doc.toc as t (t.id)}
-            <li class:sub={t.level === 3}><a href="#{t.id}">{t.title}</a></li>
+            <li class={{ sub: t.level === 3 }}><a href="#{t.id}">{t.title}</a></li>
           {/each}
         </ul>
       </div>

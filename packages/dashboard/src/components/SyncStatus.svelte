@@ -38,14 +38,14 @@
 </script>
 
 {#if visible && p}
-  <div class="sync" class:settled>
+  <div class={['sync', { settled }]}>
     <a class="link" href={href('settings', 'sync')} aria-current={router.view === 'settings' && router.sub === 'sync' ? 'page' : undefined}>
       <div class="top">
         <Icon name="sync" size={14} />
         <span class="label truncate">{label}</span>
       </div>
       {#if !settled}<ProgressBar value={value} tone={p.phase === 'done' ? 'ok' : 'accent'} label="Sync progress" />{/if}
-      {#if note}<span class="note truncate" class:err={!p.paused.length}>{note}</span>{/if}
+      {#if note}<span class={['note', 'truncate', { err: !p.paused.length }]}>{note}</span>{/if}
     </a>
     <button
       class="btn ghost sm icon now"

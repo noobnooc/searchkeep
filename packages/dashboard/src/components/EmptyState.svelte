@@ -12,7 +12,7 @@
   let { title, icon = 'sparkle', children, actions, compact = false }: Props = $props();
 </script>
 
-<div class="empty" class:compact role="status">
+<div class={['empty', { compact }]} role="status">
   <div class="glyph"><Icon name={icon} size={18} /></div>
   <h3>{title}</h3>
   {#if children}<div class="body">{@render children()}</div>{/if}

@@ -39,7 +39,7 @@
 
   <ol class="states" aria-label="Readiness states">
     {#each READINESS as r (r.id)}
-      <li class:ready={r.id === 'ready'} title={r.label}>
+      <li class={{ ready: r.id === 'ready' }} title={r.label}>
         <Icon name={r.id === 'ready' ? 'check' : 'lock'} size={12} />
         <code>{r.id}</code>
       </li>

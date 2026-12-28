@@ -99,7 +99,7 @@
       </Card>
     {:else}
     {#each summary.filter((s) => has(s.store)) as s (s.store)}
-      {@const c = chart(s.store)}
+      {const c = $derived(chart(s.store))}
       <Card title={STORE_LABEL[s.store]} busy={byDate.loading}>
         <div class="kpis">
           {#if s.store === 'play'}

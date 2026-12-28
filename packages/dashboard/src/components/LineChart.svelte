@@ -122,7 +122,7 @@
       {onkeydown}>
       <g class="grid">
         {#each ticks as t (t)}
-          <line x1={ml} x2={ml + iw} y1={y(t)} y2={y(t)} class:base={t === 0} />
+          <line x1={ml} x2={ml + iw} y1={y(t)} y2={y(t)} class={{ base: t === 0 }} />
           <text x={ml - 8} y={y(t)} dy="0.32em" text-anchor="end">{format(t)}</text>
         {/each}
       </g>
@@ -138,8 +138,8 @@
         <path d={d.line} fill="none" style:stroke={d.s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
       {/each}
       {#if n > 1 && hover === null}
-        {@const s0 = series[0]}
-        {@const v0 = s0?.values[n - 1]}
+        {const s0 = $derived(series[0])}
+        {const v0 = $derived(s0?.values[n - 1])}
         {#if v0 !== null && v0 !== undefined}
           <circle class="latest" cx={x(n - 1)} cy={y(v0)} r="3.5" />
         {/if}
@@ -154,7 +154,7 @@
       {#if hover !== null}
         <line class="crosshair" x1={x(hover)} x2={x(hover)} y1={mt} y2={mt + ih} />
         {#each series as s (s.key)}
-          {@const v = s.values[hover]}
+          {const v = $derived(s.values[hover])}
           {#if v !== null && v !== undefined}
             <circle cx={x(hover)} cy={y(v)} r="4" style:fill={s.color} style:stroke="var(--surface)" stroke-width="2" />
           {/if}
@@ -162,10 +162,10 @@
       {/if}
     </svg>
     {#if hover !== null}
-      <div class="tip" class:flip={tipFlip} style:left="{tipLeft}px" role="presentation">
+      <div class={['tip', { flip: tipFlip }]} style:left="{tipLeft}px" role="presentation">
         <div class="tip-title">{tipTitle ? tipTitle(dates[hover]!) : shortDate(dates[hover], true)}</div>
         {#each series as s (s.key)}
-          {@const v = s.values[hover]}
+          {const v = $derived(s.values[hover])}
           <div class="tip-row">
             <span class="key" style:background={s.color}></span>
             <strong class="num">{v === null || v === undefined ? '—' : valueFormat(v)}</strong>

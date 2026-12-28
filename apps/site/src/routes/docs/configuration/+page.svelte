@@ -68,7 +68,7 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
       {#each SECRETS as s (s.name)}
         <tr>
           <td><code>{s.name}</code></td>
-          <td><span class="req" class:yes={s.required === 'yes'}>{s.required}</span></td>
+          <td><span class={['req', { yes: s.required === 'yes' }]}>{s.required}</span></td>
           <td>
             {@html md(s.description)}
             {#if s.example}<div class="ex">e.g. <code>{s.example}</code></div>{/if}
@@ -100,7 +100,7 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
       {#each SITE_FIELDS as f (f.name)}
         <tr>
           <td><code>{f.name}</code></td>
-          <td><span class="req" class:yes={f.required}>{f.required ? 'yes' : 'no'}</span></td>
+          <td><span class={['req', { yes: f.required }]}>{f.required ? 'yes' : 'no'}</span></td>
           <td>{@html md(f.description)}</td>
         </tr>
       {/each}

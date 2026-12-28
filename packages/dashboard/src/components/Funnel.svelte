@@ -100,8 +100,8 @@
 <div class="funnel" bind:clientWidth={width}>
   <ol class="cols" style:--n={stages.length}>
     {#each stages as s, i (s.key)}
-      {@const conv = conversion(i)}
-      <li class:nodata={s.pages === null && s.total === 0}>
+      {const conv = $derived(conversion(i))}
+      <li class={{ nodata: s.pages === null && s.total === 0 }}>
         <div class="step"><span class="n" style:background={s.color}></span>{s.label}</div>
         <div class="total" title="{int(s.total)} {s.unit}{s.overall !== undefined && s.overall !== s.total ? ` from these pages, of ${int(s.overall)} in total` : ''}">{big(s.total)}</div>
         <div class="unit">{s.unit}</div>

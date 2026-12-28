@@ -295,7 +295,7 @@
     {:else}
       <ul class="sites">
         {#each configs.data.sites as s (s.id)}
-          <li class:editing={form?.mode === 'edit' && form.id === s.id}>
+          <li class={{ editing: form?.mode === 'edit' && form.id === s.id }}>
             <div class="who">
               <SiteIcon site={s} size="lg" />
               <div class="names">

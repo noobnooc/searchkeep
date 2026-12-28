@@ -14,7 +14,7 @@
   const last = { x: W - 20, y: ys.at(-1) ?? 0 };
 </script>
 
-<div class="horizon" class:quiet={!labels} aria-hidden="true">
+<div class={['horizon', { quiet: !labels }]} aria-hidden="true">
   <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" fill="none">
     <line class="rule" x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} />
     <line class="cut" x1={HORIZON} x2={HORIZON} y1="0" y2={H} />

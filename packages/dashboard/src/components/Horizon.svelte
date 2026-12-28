@@ -10,7 +10,7 @@
   const rest = '288,30 320,22 352,25 384,17 416,20 448,10';
 </script>
 
-<svg class="horizon" class:paused={state === 'paused'} viewBox="0 0 480 56" fill="none" aria-hidden="true">
+<svg class={['horizon', { paused: state === 'paused' }]} viewBox="0 0 480 56" fill="none" aria-hidden="true">
   <line class="rule" x1="0" y1="55.5" x2="480" y2="55.5" />
   <line class="cut" x1="208" y1="0" x2="208" y2="56" />
   <polyline class="kept" points={kept} />

@@ -159,11 +159,11 @@
 {/snippet}
 
 {#snippet vitalValue(x: Vital, val: number | null | undefined)}
-  {@const rt = rate(val, x)}
+  {const rt = $derived(rate(val, x))}
   {#if rt && val !== null && val !== undefined}
     <span class="vital" title="{x.full}: {RATING_LABEL[rt]}">
       <span class="v-dot" style:background={RATING_COLOR[rt]} aria-hidden="true"></span>
-      <span class:poor={rt === 'poor'}>{x.fmt(val)}</span>
+      <span class={{ poor: rt === 'poor' }}>{x.fmt(val)}</span>
       <span class="sr-only">({RATING_LABEL[rt]})</span>
     </span>
   {:else}
@@ -260,11 +260,11 @@
           </div>
           <dl>
             {#each INSPECT_FIELDS as [k, label] (k)}
-              {@const v = inspection[k]}
+              {const v = $derived(inspection[k])}
               {#if v !== null && v !== undefined && v !== ''}
                 <div>
                   <dt>{label}</dt>
-                  <dd class:path={k === 'googleCanonical' || k === 'userCanonical'}>{k === 'lastCrawlTime' ? dateTime(String(v)) : humanEnum(String(v))}</dd>
+                  <dd class={{ path: k === 'googleCanonical' || k === 'userCanonical' }}>{k === 'lastCrawlTime' ? dateTime(String(v)) : humanEnum(String(v))}</dd>
                 </div>
               {/if}
             {/each}

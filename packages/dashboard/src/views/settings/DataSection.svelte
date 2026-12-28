@@ -114,7 +114,7 @@
         <input class="input" type="date" bind:value={importDate} max={isoDate(new Date())} />
       </label>
     </div>
-    <label class="drop" class:has={file}>
+    <label class={['drop', { has: file }]}>
       <input
         bind:this={fileInput}
         type="file"

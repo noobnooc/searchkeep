@@ -84,7 +84,7 @@
 {/snippet}
 
 {#snippet deltaCell(r: CompareChange)}
-  <span class="delta" class:pos={r.clicksDelta > 0} class:neg={r.clicksDelta < 0}>{deltaCompact(r.clicksDelta)}</span>
+  <span class={['delta', { pos: r.clicksDelta > 0, neg: r.clicksDelta < 0 }]}>{deltaCompact(r.clicksDelta)}</span>
 {/snippet}
 
 {#snippet clicksCell(r: CompareChange)}
@@ -97,7 +97,7 @@
     <span class="muted">{'—'}</span>
   {:else}
     <!-- Lower position is better, so a negative delta is an improvement. -->
-    <span class="delta" class:pos={r.positionDelta < -0.05} class:neg={r.positionDelta > 0.05}>{deltaDecimal(r.positionDelta, 1)}</span>
+    <span class={['delta', { pos: r.positionDelta < -0.05, neg: r.positionDelta > 0.05 }]}>{deltaDecimal(r.positionDelta, 1)}</span>
   {/if}
 {/snippet}
 

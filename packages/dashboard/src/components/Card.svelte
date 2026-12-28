@@ -28,7 +28,7 @@
       {#if actions}<div class="actions">{@render actions()}</div>{/if}
     </header>
   {/if}
-  <div class="card-body" class:flush class:refetching={busy}>
+  <div class={['card-body', { flush, refetching: busy }]}>
     {@render children()}
   </div>
   {#if footer}<footer class="card-foot">{@render footer()}</footer>{/if}

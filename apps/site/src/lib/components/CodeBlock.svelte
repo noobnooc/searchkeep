@@ -16,7 +16,7 @@
   );
 </script>
 
-<div class="code" class:wrap data-code>
+<div class={['code', { wrap }]} data-code>
   {#if label || copy}
     <div class="bar">
       <span class="title">{label}</span>

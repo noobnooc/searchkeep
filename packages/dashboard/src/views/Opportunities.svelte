@@ -180,7 +180,7 @@
       </EmptyState>
     </Card>
   {:else}
-    <div class="issues" class:refetching={cann.loading}>
+    <div class={['issues', { refetching: cann.loading }]}>
       {#each cann.data.issues as issue (issue.query)}
         <Card>
           <div class="issue-head">

@@ -114,7 +114,7 @@
       {onkeydown}>
       <g class="grid">
         {#each ticks as t (t)}
-          <line x1={ml} x2={ml + iw} y1={y(t)} y2={y(t)} class:base={t === 0} />
+          <line x1={ml} x2={ml + iw} y1={y(t)} y2={y(t)} class={{ base: t === 0 }} />
           <text x={ml - 8} y={y(t)} dy="0.32em" text-anchor="end">{format(t)}</text>
         {/each}
       </g>
@@ -125,7 +125,7 @@
         {/each}
       </g>
       {#each bars as segs, i (dates[i])}
-        <g transform="translate({bx(i)},0)" class="bar" class:dim={hover !== null && hover !== i}>
+        <g transform="translate({bx(i)},0)" class={['bar', { dim: hover !== null && hover !== i }]}>
           {#each segs as s (s.key)}
             <path d={s.d} style:fill={s.color} />
           {/each}
@@ -133,7 +133,7 @@
       {/each}
     </svg>
     {#if hover !== null}
-      <div class="tip" class:flip={tipFlip} style:left="{tipLeft}px" role="presentation">
+      <div class={['tip', { flip: tipFlip }]} style:left="{tipLeft}px" role="presentation">
         <div class="tip-title">{shortDate(dates[hover], true)}</div>
         <div class="tip-row total"><strong class="num">{valueFormat(totals[hover] ?? 0)}</strong><span class="lbl">total</span></div>
         {#each [...keys].reverse() as k (k.key)}
