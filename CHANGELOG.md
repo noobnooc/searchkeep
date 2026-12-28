@@ -51,6 +51,9 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `SECURITY.md` and the website say where an alert webhook added in the dashboard is stored: in your D1
+  database, unlike the other credentials, which are Worker Secrets. `ALERT_WEBHOOK_URL` keeps it as a
+  secret.
 - The website's privacy page and FAQ name everything Searchkeep reads: the app store sources and
   your own sites were missing. `llms-full.txt` also says that `days` defaults to 7 for
   `search_crawlers`, not only for `ai_crawlers`.

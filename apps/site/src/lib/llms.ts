@@ -128,7 +128,7 @@ Local development (contributors): \`cp apps/cloudflare/.dev.vars.example apps/cl
 
 ## Configuration
 
-All configuration is stored as Worker Secrets; nothing is in the repository. \`keep_vars: true\` keeps dashboard variables across deploys.
+Configuration is stored as Worker Secrets, except the sites, apps and alert webhooks added in the dashboard, which are in the user's D1 database; nothing is in the repository. \`keep_vars: true\` keeps dashboard variables across deploys.
 
 | Name | Required | Description |
 |---|---|---|
