@@ -51,6 +51,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The README is much shorter, and starts with **Ask Claude** and **Ask ChatGPT** buttons that open a
+  chat with a question about Searchkeep, answered from `llms-full.txt`. The details moved to
+  `docs/features.md`, `docs/architecture.md` and `docs/mcp.md`; `pnpm test` checks the routes, tools
+  and source packages listed there.
 - `SECURITY.md` and the website say where an alert webhook added in the dashboard is stored: in your D1
   database, unlike the other credentials, which are Worker Secrets. `ALERT_WEBHOOK_URL` keeps it as a
   secret.
