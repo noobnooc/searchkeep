@@ -51,6 +51,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- The website's MCP reference, `llms.txt` and `docs/mcp.md` say that `limit` goes up to 3,660 for a
+  daily series, for `ai_crawlers` too; `pnpm test` checks which tools accept it.
 - `docs/deploy.md` documents the newer Cloudflare dashboard paths for the Access AUD tag
   (**Additional settings**) and custom API tokens (**Start from scratch** with separate account and
   zone policies), adds the `mcp-remote` bridge setup and troubleshooting note for stdio/CLI clients

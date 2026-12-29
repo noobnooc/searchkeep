@@ -14,6 +14,7 @@ import { API_ROUTES, SECRETS, TOOLS } from '../../site/src/lib/content.js';
 
 interface SchemaProperty {
   enum?: unknown[];
+  maximum?: number;
   items?: { enum?: unknown[] };
 }
 
@@ -158,6 +159,13 @@ describe('website facts', () => {
     }
     expect(Object.keys(site).length).toBeGreaterThan(20);
     expect(site).toEqual(server);
+  });
+
+  it('says which tools accept a longer daily series as `limit`', async () => {
+    const longSeries = (await serverTools()).filter((t) => (t.inputSchema.properties?.limit?.maximum ?? 0) > 500).map((t) => t.name);
+    expect(longSeries.length).toBeGreaterThan(3);
+    const site = TOOLS.filter((t) => t.params.some((p) => p.name === 'limit' && /every (?:period|day) of the range/.test(p.description)));
+    expect(sorted(site.map((t) => t.name))).toEqual(sorted(longSeries));
   });
 
   it('names every secret of the deploy runbook, and no other', () => {

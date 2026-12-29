@@ -314,20 +314,7 @@ export const TOOLS: Tool[] = [
     description:
       'Summarises requests from known AI crawlers and assistants (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot and others) recorded by Cloudflare, classified by operator and purpose (`training`, `search`, `user`). Includes HTTP status, so blocked or failing fetches stand out. Without dates, the window ends at the latest day of crawler data.',
     readOnly: true,
-    params: [
-      site,
-      start,
-      end,
-      days(7),
-      {
-        name: 'groupBy',
-        type: 'Array<"crawler" | "operator" | "purpose" | "path" | "status" | "date">',
-        description: 'Up to three group-by dimensions. Defaults to `["crawler"]`.',
-      },
-      { name: 'crawler', type: 'string', description: 'Only this crawler, e.g. `GPTBot`.' },
-      { name: 'pathContains', type: 'string', description: 'Case-insensitive substring filter on the path.' },
-      limit(50),
-    ],
+    params: crawlerParams('GPTBot'),
     example: 'Are any AI crawlers getting 4xx or 5xx responses from us?',
   },
   {

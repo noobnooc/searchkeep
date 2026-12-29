@@ -40,7 +40,7 @@ Every tool the MCP endpoint (`/mcp`) serves. To connect a client, see
 All tools are read-only except `submit_sitemap` and `reply_review`. Common parameters: `site`, `start` and `end`
 (`YYYY-MM-DD`), `days` (default 28), `source` (`gsc` or `bing`, default `gsc`), `searchType` (`web`,
 `image`, `video`, `news`, `discover`, `googleNews` or `webMultimodal`, default `web`), `brand` (`all`, `brand` or
-`non_brand`) and `limit` (at most 500). `query_performance` also groups by search `appearance` and by
+`non_brand`) and `limit` (at most 500; up to 3,660 for a daily series). `query_performance` also groups by search `appearance` and by
 Google's `branded` classification, reads Google's generative AI clicks and impressions per page
 (AI Overviews, AI Mode, Discover; `scope: "generativeAi"`), and
 by country or device together with query or page for sites in `GSC_SEGMENT_SITES`. Results are aggregated on the server and capped,
