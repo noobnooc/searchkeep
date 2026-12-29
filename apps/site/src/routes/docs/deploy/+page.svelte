@@ -292,9 +292,11 @@ cloudflared access curl https://searchkeep.example.com/api/sync -X POST`;
 <h3 id="cred-cloudflare">Cloudflare account ID and API token</h3>
 <Callout kind="human" title="Human step (recommended)">
   <p>
-    In <strong>My Profile → API Tokens → Create Token → Create Custom Token</strong>, name it
-    <code>Searchkeep (read-only)</code> and grant these read-only permissions, with your account as the account resource
-    and the zones of the sites you analyze (or all zones of the account) as zone resources:
+    In <strong>Settings → User settings → API credentials → API tokens → Create token → Start from scratch</strong>
+    (in older dashboards, <strong>My Profile → API Tokens → Create Token → Create Custom Token</strong>), name it
+    <code>Searchkeep (read-only)</code>, add one account policy and one zone policy, and grant these
+    read-only permissions, with your account as the account resource and the zones of the sites you analyze (or all zones
+    of the account) as zone resources:
   </p>
 </Callout>
 <div class="table-wrap">

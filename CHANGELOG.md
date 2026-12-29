@@ -55,6 +55,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
   chat with a question about Searchkeep, answered from `llms-full.txt`. The details moved to
   `docs/features.md`, `docs/architecture.md` and `docs/mcp.md`; `pnpm test` checks the routes, tools
   and source packages listed there.
+- The website's Deploy and Configuration pages give the path to a user API token in Cloudflare's
+  redesigned dashboard (**User settings** → **API credentials** → **API tokens**) next to the older one.
 - `SECURITY.md` and the website say where an alert webhook added in the dashboard is stored: in your D1
   database, unlike the other credentials, which are Worker Secrets. `ALERT_WEBHOOK_URL` keeps it as a
   secret.

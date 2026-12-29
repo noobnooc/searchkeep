@@ -122,7 +122,8 @@ npx wrangler secret delete ENABLE_WRITES --name searchkeep`;
   <li>
     <strong>cloudflareAccountId</strong>: only for a site whose Web Analytics is in another Cloudflare account than
     <code>CLOUDFLARE_ACCOUNT_ID</code>, such as a company account you are a member of. It is the account ID on that
-    account’s <strong>Account home</strong>. Make <code>CLOUDFLARE_API_TOKEN</code> under <strong>My Profile → API Tokens</strong>
+    account’s <strong>Account home</strong>. Make <code>CLOUDFLARE_API_TOKEN</code> under
+    <strong>User settings → API credentials → API tokens</strong> (<strong>My Profile → API Tokens</strong> in older dashboards)
     and include every account and its zones in it, with <strong>Account Settings: Read</strong> added; the dashboard’s site
     form then lists the sites of all of them and fills this field in.
   </li>
