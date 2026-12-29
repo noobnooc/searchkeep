@@ -517,8 +517,8 @@ only asks you to sign in more often.
 - **Team domain:** Zero Trust → **Settings** → team domain, for example `myteam.cloudflareaccess.com`
   (API: `.result.auth_domain` from step 6). Use the hostname only, without `https://`.
 - **AUD tag:** Zero Trust → **Access controls** → **Applications** → `Searchkeep` → **Edit** →
-  **Basic information** (or **Overview**; in newer dashboards, **Additional settings** → **AUD
-  tag**) → **Application Audience (AUD) Tag** → copy. (API: `.result.aud` from step 7.)
+  **Additional settings** (or **Basic information** / **Overview** in older dashboards) →
+  **Application Audience (AUD) Tag** → copy. (API: `.result.aud` from step 7.)
 
 Set secret `ACCESS_TEAM_DOMAIN` to the team domain and secret `ACCESS_AUD` to the AUD tag
 ([how](#how-to-set-a-worker-secret)).
@@ -544,8 +544,9 @@ read your Access application and policies. Without them it stays in `oauth_disab
 **Read-only API token:**
 
 1. Cloudflare dashboard → **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**
-   → **Get started** (in newer dashboards: **Start from scratch** under **Policies**, adding one
-   **Account** policy and one **Zone** policy).
+   → **Get started** (or, in newer dashboards, **Settings** → **User settings** → **API credentials**
+   → **API tokens** → **Create token** → **Start from scratch**, adding one **Account** policy and
+   one **Zone** policy).
 2. **Token name:** `Searchkeep (read-only)`.
 3. **Permissions:**
    - **Account** → **Account Analytics** → **Read**
@@ -925,8 +926,9 @@ the **Apps** area shows data and the sync progress lists the app.
 
 **Who:** **[Human]** completes the Access sign-in in a browser; the rest can be done by an agent.
 
-The MCP endpoint is `https://<your-domain>/mcp`. Clients must support Streamable HTTP and OAuth with
-RFC 8707 resource indicators (current versions of Claude, Claude Code and Cursor do).
+The MCP endpoint is `https://<your-domain>/mcp`. Direct connections require a client that supports
+Streamable HTTP and OAuth with RFC 8707 resource indicators (current versions of Claude, Claude Code
+and Cursor do); stdio-only clients can connect through `mcp-remote` below.
 
 **Claude (claude.ai, desktop and mobile):** **Settings** → **Connectors** → **Add custom connector** →
 name `Searchkeep`, URL `https://<your-domain>/mcp` → **Add** → **Connect**. A browser window shows the
@@ -954,9 +956,9 @@ opens the Access login.
 
 Cursor opens the Access login when it first connects.
 
-**Stdio-only or CLI clients without built-in OAuth (`mcp-remote`):** bridge the endpoint with
-`mcp-remote`, which opens your browser for the Cloudflare Access OAuth flow and caches the grant
-locally:
+**Stdio-only or CLI clients without built-in OAuth (`mcp-remote`, requires Node.js / `npx`):**
+bridge the endpoint with `mcp-remote`, which handles the Streamable HTTP transport and Cloudflare
+Access OAuth browser login and caches the grant locally:
 
 ```json
 {
@@ -1155,12 +1157,13 @@ hostname. The zone must be active in the same Cloudflare account as the Worker.
   loopback clients, and add the client's callback URL to **Allowed redirect URIs** (step 8).
 - **The client opens a login page it cannot complete, or reports a 302:** Managed OAuth is off
   (step 8).
-- **`Unauthorized` without an OAuth prompt:** the client did not start the dynamic OAuth flow
-  (RFC 8707 / RFC 9728). Bridge it through `mcp-remote` as shown in step 15.
+- **`Unauthorized` without an OAuth prompt:** the client may not support OAuth discovery or
+  authentication. If it supports stdio servers, try bridging through `mcp-remote` as shown in step 15.
 - **Signed in but every tool fails:** the deployment is not `ready`; check the dashboard status.
 - **Signed in with the wrong account:** the email you used is not in the policy. Sign out at
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` and try again.
-- The client must support Streamable HTTP and RFC 8707 resource indicators.
+- Direct connections require Streamable HTTP and RFC 8707 resource indicators (otherwise bridge
+  through `mcp-remote`, step 15).
 
 ### Asked to sign in again every day
 
@@ -1180,11 +1183,11 @@ default.
 - **"User does not have sufficient permission for site":** the service account is not added to this
   property (step 12b), or `gscProperty` does not match the property exactly (`sc-domain:acme.com`
   for a Domain property, `https://acme.com/` with the trailing slash for a URL-prefix property).
-- **"Email address not found" when adding the service account in Search Console:** newly created
-  `@*.iam.gserviceaccount.com` addresses can take 30–60 minutes to propagate to the Search Console
-  user-lookup UI (also verify there are no leading or trailing spaces). If the UI still rejects the
-  address after waiting, you can verify the service account via the Google Site Verification API
-  (`DNS_TXT`) and add the property with `sites.add`.
+- **"Email address not found" when adding the service account in Search Console:** check that you
+  copied `client_email` verbatim without leading or trailing spaces and that the Search Console API
+  is enabled (step 12a). A newly created `@*.iam.gserviceaccount.com` address may take some time to
+  appear in Search Console's user lookup; wait and retry step 12b, keeping the permission set to
+  **Restricted** unless you plan to enable sitemap submission.
 - **Private key cannot be parsed:** set `GSC_PRIVATE_KEY` again using the `jq -r .private_key`
   command from step 12c so the line breaks are exact.
 - **"Search Console API has not been used in project ... or it is disabled":** enable it (step 12a).
