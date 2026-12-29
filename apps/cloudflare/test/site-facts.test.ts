@@ -3,8 +3,8 @@
  * read-only flag and parameters, the secrets table and the JSON API routes. These tests fail when
  * any of them drifts from the source of truth (packages/mcp, the configuration reference in
  * docs/deploy.md and the Worker's routes in src/index.ts). They compare names, flags and listed
- * values only, never wording. The README's route list, tool table and repository map are checked
- * against the code the same way.
+ * values only, never wording. The tool table in docs/mcp.md and the route list and repository map in
+ * docs/architecture.md are checked against the code the same way.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -81,34 +81,34 @@ function workerRoutes(): string[] {
 }
 
 /**
- * The `/api/...` paths the README names in its routes section (from "Routes served by the Worker"
+ * The `/api/...` paths docs/architecture.md names in its routes section (from "Routes served by the Worker"
  * to the ADR pointer), without query strings. Paths only: the prose groups methods freely.
  */
-function readmeRoutePaths(): string[] {
-  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
-  const start = readme.indexOf('Routes served by the Worker');
-  const end = readme.indexOf('The decisions behind this design', start);
-  if (start < 0 || end < 0) throw new Error('README routes section not found');
+function docRoutePaths(): string[] {
+  const doc = readFileSync(new URL('../../../docs/architecture.md', import.meta.url), 'utf8');
+  const start = doc.indexOf('Routes served by the Worker');
+  const end = doc.indexOf('The decisions behind this design', start);
+  if (start < 0 || end < 0) throw new Error('docs/architecture.md routes section not found');
   const paths = new Set<string>();
-  for (const m of readme.slice(start, end).matchAll(/`(?:[A-Z]+ )?(\/api\/[^`?\s]*)[^`]*`/g)) {
+  for (const m of doc.slice(start, end).matchAll(/`(?:[A-Z]+ )?(\/api\/[^`?\s]*)[^`]*`/g)) {
     if (m[1] === '/api/*' || m[1]!.startsWith('/api/dev/')) continue;
     paths.add(m[1]!);
   }
   return [...paths];
 }
 
-/** A section of the README, from its heading to the next one of the same level. */
-function readmeSection(heading: string): string {
-  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
-  const start = readme.indexOf(`\n## ${heading}\n`);
-  if (start < 0) throw new Error(`README section "${heading}" not found`);
-  const end = readme.indexOf('\n## ', start + 1);
-  return readme.slice(start, end < 0 ? undefined : end);
+/** A section of a file in docs/, from its heading to the next one of the same level. */
+function docSection(file: string, heading: string): string {
+  const doc = readFileSync(new URL(`../../../docs/${file}`, import.meta.url), 'utf8');
+  const start = doc.indexOf(`\n## ${heading}\n`);
+  if (start < 0) throw new Error(`docs/${file} section "${heading}" not found`);
+  const end = doc.indexOf('\n## ', start + 1);
+  return doc.slice(start, end < 0 ? undefined : end);
 }
 
-/** Tool names in the README's first MCP tool table. A blank line ends the table, as on GitHub. */
-function readmeTools(): string[] {
-  const lines = readmeSection('MCP tools').split('\n');
+/** Tool names in the first table of docs/mcp.md. A blank line ends the table, as on GitHub. */
+function docTools(): string[] {
+  const lines = docSection('mcp.md', 'Tools').split('\n');
   const table = lines.slice(lines.findIndex((l) => l.startsWith('|')));
   const end = table.findIndex((l) => !l.startsWith('|'));
   return table.slice(0, end < 0 ? undefined : end).flatMap((l) => /^\| `([a-z_]+)`/.exec(l)?.[1] ?? []);
@@ -177,23 +177,23 @@ describe('website facts', () => {
   });
 });
 
-describe('README facts', () => {
+describe('docs facts', () => {
   it('names exactly the JSON API paths the Worker serves', () => {
     const worker = new Set(workerRoutes().map((r) => r.split(' ')[1]!));
-    const readme = readmeRoutePaths();
-    expect(readme.length).toBeGreaterThan(30);
-    expect(sorted(readme)).toEqual(sorted(worker));
+    const documented = docRoutePaths();
+    expect(documented.length).toBeGreaterThan(30);
+    expect(sorted(documented)).toEqual(sorted(worker));
   });
 
   it('lists exactly the MCP tools the server has, in one table', () => {
-    expect(sorted(readmeTools())).toEqual(sorted(TOOL_NAMES));
+    expect(sorted(docTools())).toEqual(sorted(TOOL_NAMES));
   });
 
   it('lists every source package in the repository map', () => {
     const packages = readdirSync(new URL('../../../packages/sources/', import.meta.url), { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name);
-    const listed = [...readmeSection('Repository map').matchAll(/^ {2}sources\/([a-z-]+)\/ /gm)].map((m) => m[1]!);
+    const listed = [...docSection('architecture.md', 'Repository map').matchAll(/^ {2}sources\/([a-z-]+)\/ /gm)].map((m) => m[1]!);
     expect(sorted(listed)).toEqual(sorted(packages));
   });
 });
