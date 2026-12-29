@@ -51,6 +51,11 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `docs/deploy.md` documents the newer Cloudflare dashboard paths for the Access AUD tag
+  (**Additional settings** → **AUD tag**) and custom API tokens (**Start from scratch** with
+  separate account and zone policies), adds the `mcp-remote` bridge configuration and
+  troubleshooting note for CLI clients without built-in OAuth prompts, and notes Google Search
+  Console's "Email address not found" lookup delay for newly created service accounts.
 - `SECURITY.md` and the website say where an alert webhook added in the dashboard is stored: in your D1
   database, unlike the other credentials, which are Worker Secrets. `ALERT_WEBHOOK_URL` keeps it as a
   secret.

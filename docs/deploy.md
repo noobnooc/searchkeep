@@ -517,8 +517,8 @@ only asks you to sign in more often.
 - **Team domain:** Zero Trust → **Settings** → team domain, for example `myteam.cloudflareaccess.com`
   (API: `.result.auth_domain` from step 6). Use the hostname only, without `https://`.
 - **AUD tag:** Zero Trust → **Access controls** → **Applications** → `Searchkeep` → **Edit** →
-  **Basic information** (or **Overview**) → **Application Audience (AUD) Tag** → copy. (API:
-  `.result.aud` from step 7.)
+  **Basic information** (or **Overview**; in newer dashboards, **Additional settings** → **AUD
+  tag**) → **Application Audience (AUD) Tag** → copy. (API: `.result.aud` from step 7.)
 
 Set secret `ACCESS_TEAM_DOMAIN` to the team domain and secret `ACCESS_AUD` to the AUD tag
 ([how](#how-to-set-a-worker-secret)).
@@ -544,7 +544,8 @@ read your Access application and policies. Without them it stays in `oauth_disab
 **Read-only API token:**
 
 1. Cloudflare dashboard → **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**
-   → **Get started**.
+   → **Get started** (in newer dashboards: **Start from scratch** under **Policies**, adding one
+   **Account** policy and one **Zone** policy).
 2. **Token name:** `Searchkeep (read-only)`.
 3. **Permissions:**
    - **Account** → **Account Analytics** → **Read**
@@ -953,6 +954,21 @@ opens the Access login.
 
 Cursor opens the Access login when it first connects.
 
+**Stdio-only or CLI clients without built-in OAuth (`mcp-remote`):** bridge the endpoint with
+`mcp-remote`, which opens your browser for the Cloudflare Access OAuth flow and caches the grant
+locally:
+
+```json
+{
+  "mcpServers": {
+    "searchkeep": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://<your-domain>/mcp"]
+    }
+  }
+}
+```
+
 **Verify:** the client lists the Searchkeep tools: 27, including `setup_status`, or 29 with
 `ENABLE_WRITES=true` (which adds `submit_sitemap` and `reply_review`). If the client reports an OAuth or redirect
 error, see [Troubleshooting](#mcp-client-cannot-connect). While the deployment is not `ready`, the
@@ -1139,6 +1155,8 @@ hostname. The zone must be active in the same Cloudflare account as the Worker.
   loopback clients, and add the client's callback URL to **Allowed redirect URIs** (step 8).
 - **The client opens a login page it cannot complete, or reports a 302:** Managed OAuth is off
   (step 8).
+- **`Unauthorized` without an OAuth prompt:** the client did not start the dynamic OAuth flow
+  (RFC 8707 / RFC 9728). Bridge it through `mcp-remote` as shown in step 15.
 - **Signed in but every tool fails:** the deployment is not `ready`; check the dashboard status.
 - **Signed in with the wrong account:** the email you used is not in the policy. Sign out at
   `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout` and try again.
@@ -1162,6 +1180,11 @@ default.
 - **"User does not have sufficient permission for site":** the service account is not added to this
   property (step 12b), or `gscProperty` does not match the property exactly (`sc-domain:acme.com`
   for a Domain property, `https://acme.com/` with the trailing slash for a URL-prefix property).
+- **"Email address not found" when adding the service account in Search Console:** newly created
+  `@*.iam.gserviceaccount.com` addresses can take 30–60 minutes to propagate to the Search Console
+  user-lookup UI (also verify there are no leading or trailing spaces). If the UI still rejects the
+  address after waiting, you can verify the service account via the Google Site Verification API
+  (`DNS_TXT`) and add the property with `sites.add`.
 - **Private key cannot be parsed:** set `GSC_PRIVATE_KEY` again using the `jq -r .private_key`
   command from step 12c so the line breaks are exact.
 - **"Search Console API has not been used in project ... or it is disabled":** enable it (step 12a).
