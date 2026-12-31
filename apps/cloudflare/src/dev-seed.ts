@@ -191,6 +191,9 @@ export async function seedDemo(store: Store, siteId: string, domain: string, tod
           pageViews: Math.round(r() * 10),
         },
         { date, path, refererHost: 'www.perplexity.ai', visits: Math.round(r() * 4), pageViews: Math.round(r() * 5) },
+        // Clicks from page to page: page views, but no visits.
+        { date, path, refererHost: domain, visits: 0, pageViews: Math.round(4 + r() * 20) },
+        { date, path, refererHost: 'news.ycombinator.com', visits: Math.round(r() * 6), pageViews: Math.round(6 + r() * 2) },
         { date, path, refererHost: '', visits: Math.round(5 + r() * 20), pageViews: Math.round(6 + r() * 25) },
       ]),
     );

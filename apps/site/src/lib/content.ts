@@ -691,6 +691,7 @@ export const API_ROUTES: { route: string; note?: string }[] = [
   { route: '/api/search-crawlers' },
   { route: '/api/index-coverage' },
   { route: '/api/ai-referrals' },
+  { route: '/api/traffic', note: 'all visits: per day, page and referrer' },
   { route: '/api/web-vitals' },
   { route: '/api/crawl-issues' },
   { route: '/api/sitemaps' },
@@ -963,7 +964,7 @@ export const SITE_FIELDS: { name: string; required: boolean; description: string
   {
     name: 'webAnalyticsSiteTag',
     required: false,
-    description: 'Cloudflare Web Analytics site tag (not the snippet token). Enables AI referral visits and Web Vitals.',
+    description: 'Cloudflare Web Analytics site tag (not the snippet token). Enables site traffic, AI referral visits and Web Vitals.',
   },
   {
     name: 'cloudflareAccountId',

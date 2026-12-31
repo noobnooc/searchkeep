@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { aiCrawlers, aiReferrals } from '../analysis/geo.js';
 import { overview } from '../analysis/ops.js';
 import { queryPerformance } from '../analysis/search.js';
+import { siteTraffic } from '../analysis/traffic.js';
 import { appFrameworkReport, appPerformance, appRevenue, appReviews, appStability, appSubscriptions } from '../apps/analysis.js';
 import { loadConfig, type SearchkeepConfig } from '../config.js';
 import { addDays, eachDay } from '../dates.js';
@@ -100,6 +101,56 @@ export function rangeContract(name: string, makeStore: () => Promise<Store>): vo
         const cut = await aiReferrals(ctx(), { days: 600, groupBy: ['date'], limit: 5 });
         expect(cut.rows).toHaveLength(5);
         expect(cut.notes[0]).toMatch(CUT);
+      });
+
+      it('reports all traffic of a site: totals, days, pages and referrers', async () => {
+        const row = { path: '/a', refererHost: '', visits: 1, pageViews: 1 };
+        await store.writeWebAnalytics('acme', [
+          ...lastDays(20).map((date) => ({ ...row, date })),
+          { date: END, path: '/b', refererHost: 'www.google.com', visits: 9, pageViews: 9 },
+          { date: END, path: '/b', refererHost: 'chatgpt.com', visits: 3, pageViews: 3 },
+          { date: END, path: '/b', refererHost: 'docs.acme.com', visits: 2, pageViews: 2 },
+          // A click inside the site: a page view, not a visit.
+          { date: END, path: '/c', refererHost: 'acme.com', visits: 0, pageViews: 7 },
+        ]);
+        const week = await siteTraffic(ctx(), { days: 7 });
+        expect(week.range).toEqual({ start: addDays(END, -6), end: END });
+        expect(week.previousRange).toEqual({ start: addDays(END, -13), end: addDays(END, -7) });
+        expect(week.totals).toEqual({ visits: 21, pageViews: 28 });
+        expect(week.previous).toEqual({ visits: 7, pageViews: 7 });
+        expect(week.series).toHaveLength(14);
+        expect(week.series.at(-1)).toEqual({ date: END, visits: 15, pageViews: 22 });
+        expect(week.pages).toEqual([
+          { path: '/b', visits: 14, pageViews: 14 },
+          { path: '/a', visits: 7, pageViews: 7 },
+          { path: '/c', visits: 0, pageViews: 7 },
+        ]);
+        expect(week.referrers).toEqual([
+          { refererHost: 'www.google.com', kind: 'other', visits: 9, pageViews: 9 },
+          { refererHost: '', kind: 'direct', visits: 7, pageViews: 7 },
+          { refererHost: 'chatgpt.com', kind: 'ai', assistant: 'ChatGPT', visits: 3, pageViews: 3 },
+          { refererHost: 'docs.acme.com', kind: 'own', visits: 2, pageViews: 2 },
+        ]);
+
+        // The previous period is stored only in part: no comparison.
+        const partial = await siteTraffic(ctx(), { days: 14 });
+        expect(partial).toMatchObject({ previousRange: null, previous: null });
+        expect(partial.series).toHaveLength(14);
+        // A longer window starts on the first stored day; the totals cover rows the limit cut.
+        const all = await siteTraffic(ctx(), { days: 600, limit: 1 });
+        expect(all.range).toEqual({ start: addDays(END, -19), end: END });
+        expect(all.totals).toEqual({ visits: 34, pageViews: 41 });
+        expect(all.pages).toHaveLength(1);
+        expect(all.referrers).toHaveLength(1);
+        expect(all.notes.slice(0, 2)).toEqual([expect.stringMatching(/^pages: Only the first 1 /), expect.stringMatching(CUT)]);
+      });
+
+      it('has no traffic without Web Analytics, and says why', async () => {
+        const res = await siteTraffic(ctx(), {});
+        expect(res).toMatchObject({ totals: { visits: 0, pageViews: 0 }, previous: null, series: [], pages: [], referrers: [] });
+        expect(res.notes[0]).toMatch(/No Web Analytics data is stored yet/);
+        const bare = { ...ctx(), config: loadConfig({ SITES: JSON.stringify([{ id: 'acme', domain: 'acme.com' }]) }) };
+        await expect(siteTraffic(bare, {})).rejects.toMatchObject({ code: 'not_configured' });
       });
 
       it('has the newest days on the overview of a long range', async () => {

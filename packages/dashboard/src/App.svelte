@@ -24,6 +24,7 @@
   import Performance from './views/Performance.svelte';
   import Settings from './views/Settings.svelte';
   import Technical from './views/Technical.svelte';
+  import Traffic from './views/Traffic.svelte';
 
   let phase = $state<'loading' | 'locked' | 'ready' | 'error'>('loading');
   let bootError = $state<unknown>(null);
@@ -85,6 +86,7 @@
     opportunities: 'Opportunities',
     'ai-crawlers': 'AI crawlers',
     'ai-referrals': 'AI referrals',
+    traffic: 'Traffic',
     technical: 'Technical',
     settings: 'Settings',
     'app-overview': 'App overview',
@@ -155,6 +157,8 @@
           <AiCrawlers />
         {:else if router.view === 'ai-referrals'}
           <AiReferrals />
+        {:else if router.view === 'traffic'}
+          <Traffic />
         {:else if router.view === 'technical'}
           <Technical />
         {:else if router.view === 'settings'}

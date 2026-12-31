@@ -44,7 +44,10 @@
     },
     {
       heading: 'Site',
-      items: [{ view: 'technical', label: 'Technical', icon: 'technical' }],
+      items: [
+        { view: 'traffic', label: 'Traffic', icon: 'traffic' },
+        { view: 'technical', label: 'Technical', icon: 'technical' },
+      ],
     },
   ];
 

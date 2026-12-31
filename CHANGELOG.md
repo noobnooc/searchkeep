@@ -26,6 +26,10 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Added
 
+- **Traffic** page in the dashboard: all visits and page views of a site from Cloudflare Web Analytics,
+  per day against the previous period, with the top pages and the sources that sent visitors (direct,
+  AI assistants and your own subdomains marked). It uses data the sync already stores, so history is
+  there right away. Also at `/api/traffic`.
 - **Alerts** (opt-in): add a webhook in **Settings** → **Alerts**, or an
   [Echobell](https://echobell.one) channel to get them on your phone. Searchkeep then tells you when a
   sync keeps failing, it locks itself, a site's weekly clicks drop by 30% or more, or an app gets a

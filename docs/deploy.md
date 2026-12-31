@@ -629,7 +629,7 @@ Read**.
 | `gscProperty`         | The Search Console property: `sc-domain:acme.com` for a Domain property, or the exact URL such as `https://acme.com/` for a URL-prefix property.                                                      |
 | `bingSiteUrl`         | The site URL exactly as registered in Bing Webmaster Tools, usually with a trailing slash.                                                                                                            |
 | `cloudflareZoneId`    | The site's Cloudflare zone ID (for AI crawler data).                                                                                                                                                  |
-| `webAnalyticsSiteTag` | The Cloudflare Web Analytics site tag (for AI referral visits and Web Vitals; also needs `CLOUDFLARE_ACCOUNT_ID`).                                                                                    |
+| `webAnalyticsSiteTag` | The Cloudflare Web Analytics site tag (for site traffic, AI referral visits and Web Vitals; also needs `CLOUDFLARE_ACCOUNT_ID`).                                                                      |
 | `cloudflareAccountId` | Optional. The Cloudflare account that owns the Web Analytics site, when it is not `CLOUDFLARE_ACCOUNT_ID` (see [sites in several accounts](#10-cloudflare-account-id-and-api-token)).                 |
 | `brandRegex`          | Optional. Overrides `BRAND_REGEX` for this site.                                                                                                                                                      |
 
