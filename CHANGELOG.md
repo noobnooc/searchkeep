@@ -56,6 +56,8 @@ Because users sync `main` at any time, the `Unreleased` section is always accura
 
 ### Changed
 
+- `docs/deploy.md` says to keep the Access application on `RS256`, and how to switch back: Searchkeep
+  rejects tokens signed with `ML-DSA-44`, the post-quantum option that Access offers in beta.
 - The website's MCP reference, `llms.txt` and `docs/mcp.md` say that `limit` goes up to 3,660 for a
   daily series, for `ai_crawlers` too; `pnpm test` checks which tools accept it.
 - `docs/deploy.md` documents the newer Cloudflare dashboard paths for the Access AUD tag
