@@ -32,7 +32,7 @@ export async function siteTraffic(ctx: AnalysisContext, p: SiteTrafficParams) {
   const stored = (await ctx.store.coverage(site.id)).find((c) => c.dataset === 'web_analytics');
   const first = stored?.firstDate ?? null;
   const end = p.end ?? stored?.lastDate ?? undefined;
-  const r = await resolve(ctx, { ...p, ...(end ? { end } : {}) }, { limit: 50 });
+  const r = await resolve(ctx, { ...p, source: 'gsc', searchType: 'web', brand: 'all', ...(end ? { end } : {}) }, { limit: 50 });
   const range: DateRange = first && first > r.range.start && first <= r.range.end ? { start: first, end: r.range.end } : r.range;
   const before = previousPeriod(range);
   // Only a previous period that is stored in full is worth comparing with.
