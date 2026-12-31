@@ -347,6 +347,15 @@ export const TOOLS: Tool[] = [
     example: 'Which AI assistants send us visitors, and to which pages?',
   },
   {
+    name: 'site_traffic',
+    summary: 'All visits and page views, with top pages and sources.',
+    description:
+      'Every visit Cloudflare Web Analytics recorded, whatever sent it: totals against the previous period, a daily series, the top pages and the top referrers (marked as direct, your own site, an AI assistant or other). A visit is a page load from another site or without a referrer; clicks inside the site add page views only. Without dates, the window ends at the latest day of Web Analytics data. Needs Web Analytics for the site.',
+    readOnly: true,
+    params: [site, start, end, days(28), limit(50)],
+    example: 'How many visitors did we get this month, and where did they come from?',
+  },
+  {
     name: 'technical',
     summary: 'Core Web Vitals per page and Bing crawl issues.',
     description:

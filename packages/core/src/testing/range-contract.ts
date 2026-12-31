@@ -132,6 +132,9 @@ export function rangeContract(name: string, makeStore: () => Promise<Store>): vo
           { refererHost: 'docs.acme.com', kind: 'own', visits: 2, pageViews: 2 },
         ]);
 
+        // Search-only options do not apply: Bing's would align the window to whole weeks.
+        expect(await siteTraffic(ctx(), { days: 7, source: 'bing' } as { days: number })).toEqual(week);
+
         // The previous period is stored only in part: no comparison.
         const partial = await siteTraffic(ctx(), { days: 14 });
         expect(partial).toMatchObject({ previousRange: null, previous: null });

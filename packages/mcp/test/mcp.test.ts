@@ -84,7 +84,7 @@ describe('mcp', () => {
   });
 });
 
-describe('technical and ai_referrals', () => {
+describe('technical, ai_referrals and site_traffic', () => {
   const vitalsStore = new Proxy({} as Store, {
     get(_t, prop) {
       if (prop === 'queryWebVitals')
@@ -99,7 +99,12 @@ describe('technical and ai_referrals', () => {
           { url: 'https://acme.com/b', issue: 'HTTP 404', httpCode: 404, detectedAt: '2026-10-21' },
           { url: 'https://acme.com/c', issue: 'Redirect chain', httpCode: 301, detectedAt: null },
         ];
-      if (prop === 'queryReferrals') return async () => [{ refererHost: 'chatgpt.com', visits: 12, pageViews: 15 }];
+      if (prop === 'queryReferrals')
+        return async (q: { groupBy: string[] }) => {
+          const counts = { visits: 12, pageViews: 15 };
+          if (q.groupBy[0] === 'date') return [{ date: '2026-10-27', ...counts }];
+          return [q.groupBy[0] === 'path' ? { path: '/a', ...counts } : { refererHost: 'chatgpt.com', ...counts }];
+        };
       if (prop === 'coverage') return async () => [];
       return async () => {
         throw new Error(`unexpected store call ${String(prop)}`);
@@ -144,5 +149,16 @@ describe('technical and ai_referrals', () => {
   it('lists AI assistant referrals per assistant', async () => {
     const out = await call('ai_referrals', { start: '2026-10-01', end: '2026-10-27' });
     expect(out.rows).toEqual([{ refererHost: 'chatgpt.com', visits: 12, pageViews: 15, assistant: 'ChatGPT' }]);
+  });
+
+  it('gives all traffic with top pages and referrers', async () => {
+    const out = await call('site_traffic', { start: '2026-10-01', end: '2026-10-27' });
+    expect(out).toMatchObject({
+      totals: { visits: 12, pageViews: 15 },
+      previous: null,
+      series: [{ date: '2026-10-27', visits: 12 }],
+      pages: [{ path: '/a', visits: 12 }],
+      referrers: [{ refererHost: 'chatgpt.com', kind: 'ai', assistant: 'ChatGPT' }],
+    });
   });
 });
