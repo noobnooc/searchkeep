@@ -43,6 +43,8 @@ _Screenshots use the built-in demo data (`pnpm dev`, then `POST /api/dev/seed`).
   what changed.
 - **Crawl stats**: Googlebot, Bingbot and other search engine crawlers from Cloudflare, by crawler,
   page, response status and day.
+- **Site traffic**: all visits and page views from Cloudflare Web Analytics per day against the
+  previous period, with the top pages and the sources that sent visitors.
 - **Apps (ASO)**: the store funnel of your own apps (App Store impressions, product page views and
   downloads; Google Play store listing visitors and acquisitions) by store, source and territory,
   Google Play search terms, the websites and apps that send people to your store page (your own site

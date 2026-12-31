@@ -47,7 +47,7 @@ The JSON API mirrors the tools. Query parameters use the same names as the MCP t
 - Sites: `/api/sites`, `/api/overview`, `/api/performance`, `/api/compare`, `/api/quick-wins`,
   `/api/cannibalization`, `/api/ctr-anomalies`, `/api/content-decay`, `/api/geo-funnel`,
   `/api/ai-crawlers`, `/api/search-crawlers`, `/api/index-coverage`, `/api/ai-referrals`,
-  `/api/web-vitals`, `/api/crawl-issues`, `/api/sitemaps` and `POST /api/inspect`.
+  `/api/traffic`, `/api/web-vitals`, `/api/crawl-issues`, `/api/sitemaps` and `POST /api/inspect`.
 - Apps: `/api/apps`, `/api/app-performance`, `/api/app-search-terms`, `/api/app-reviews`,
   `/api/app-stability`, `/api/app-framework-report`, `/api/app-ads`, `/api/app-changes`,
   `/api/app-revenue`, `/api/app-breakdown` and `/api/app-subscriptions`.

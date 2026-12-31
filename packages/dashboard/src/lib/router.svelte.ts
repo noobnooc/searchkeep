@@ -8,6 +8,7 @@ export type ViewId =
   | 'opportunities'
   | 'ai-crawlers'
   | 'ai-referrals'
+  | 'traffic'
   | 'technical'
   | 'settings'
   | 'app-overview'
@@ -26,6 +27,7 @@ const VIEWS: ViewId[] = [
   'opportunities',
   'ai-crawlers',
   'ai-referrals',
+  'traffic',
   'technical',
   'settings',
   'app-overview',

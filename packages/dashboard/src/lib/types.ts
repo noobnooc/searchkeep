@@ -308,6 +308,30 @@ export interface AiReferralsResponse {
   notes: string[];
 }
 
+export interface TrafficReferrer extends TrafficCounts {
+  /** Empty for visits without a referrer. */
+  refererHost: string;
+  kind: 'direct' | 'own' | 'ai' | 'other';
+  assistant?: string;
+}
+
+export interface TrafficCounts {
+  visits: number;
+  pageViews: number;
+}
+
+export interface TrafficResponse {
+  site: string;
+  range: DateRange;
+  previousRange: DateRange | null;
+  totals: TrafficCounts;
+  previous: TrafficCounts | null;
+  series: Array<TrafficCounts & { date?: string }>;
+  pages: Array<TrafficCounts & { path?: string }>;
+  referrers: TrafficReferrer[];
+  notes: string[];
+}
+
 export interface WebVitalsPage {
   page: string;
   path?: string;

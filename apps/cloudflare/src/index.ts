@@ -63,6 +63,7 @@ import {
   searchCrawlers,
   sendTestAlert,
   setupStatus,
+  siteTraffic,
   syncProgress,
   toIsoDate,
   validateSite,
@@ -574,6 +575,13 @@ app.get(
   handle((c) => {
     const x = q(c);
     return aiReferrals(opsContext(c), x.strip({ ...x.common(), groupBy: x.list<'path' | 'refererHost' | 'date'>('groupBy') }));
+  }),
+);
+app.get(
+  '/api/traffic',
+  handle((c) => {
+    const x = q(c);
+    return siteTraffic(opsContext(c), x.strip(x.common()));
   }),
 );
 app.get(

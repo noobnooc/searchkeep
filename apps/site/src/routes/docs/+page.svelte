@@ -53,7 +53,7 @@
     replying to a review.
   </li>
   <li>
-    <strong>A dashboard</strong> with overview, funnel, performance, opportunities, AI crawlers and technical checks, and
+    <strong>A dashboard</strong> with overview, funnel, performance, opportunities, AI crawlers, site traffic and technical checks, and
     an Apps area for acquisition, reviews and stability.
   </li>
   <li><strong>Brand vs non-brand</strong> on every query view, from one regex.</li>

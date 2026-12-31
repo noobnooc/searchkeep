@@ -246,7 +246,7 @@
           {#if discovery?.webAnalytics.ok}{#each discovery.webAnalytics.items as w (w.siteTag)}<option value={w.siteTag}>{w.accountId === discovery.cloudflareAccountId ? (w.host ?? 'Web Analytics site') : `${w.host ?? 'Web Analytics site'} · ${accountLabel(w.accountName, w.accountId)}`}</option>{/each}{/if}
         </datalist>
         <p class="hint">{#if discovery && !discovery.webAnalytics.ok}To pick from a list, add <b>Account Settings: Read</b> to the API token.{/if}
-          For AI referral visits and Web Vitals.</p>
+          For site traffic, AI referral visits and Web Vitals.</p>
       </div>
       <div class="row">
         <label for="sf-account">Web Analytics account</label>
