@@ -12,7 +12,7 @@ AGENTS.md under "Operations that need a human".
 ## 1. Create the agent's GitHub identity
 
 A separate identity for the agent is recommended, because it makes its actions easy to tell apart in
-the history. The agent may also run with a maintainer's own token (as the project's hourly scheduled
+the history. The agent may also run with a maintainer's own token (as the project's scheduled
 task does); the maintain skill then tells its writing apart by the `agent-state` block. To use a
 separate identity, choose one:
 
@@ -99,7 +99,7 @@ issues to unblock dangerous operations.
 
 The skill is [`.claude/skills/maintain/SKILL.md`](../.claude/skills/maintain/SKILL.md). Each run is
 independent and reads all state from GitHub, and a lock comment prevents overlapping runs, so any
-scheduler works. The project runs it hourly; any interval of an hour or more works.
+scheduler works. The project runs it every five hours; any interval of an hour or more works.
 
 - **Claude Code scheduled task (cloud):** create a scheduled task on a session with this repository
   attached and the agent's `GH_TOKEN` configured as an environment secret. Prompt:

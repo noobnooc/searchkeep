@@ -401,6 +401,10 @@ IP address (`/0`), a whole country or any service token, and policies with the *
    - Save the policy and select it for the application.
 5. Keep the default session duration (24 hours is fine) → **Save** / **Create**.
 
+Leave the application's token signing algorithm (`assertion_alg` in the API) at its default, `RS256`.
+Searchkeep cannot verify tokens signed with `ML-DSA-44`, the post-quantum option that Access offers
+in beta.
+
 **API (agent):** permission Access: Apps and Policies Write. First check whether it already exists:
 
 ```sh
@@ -1104,7 +1108,11 @@ missing.
 4. The Access application covers the whole hostname: the public hostname equals `<your-domain>` and
    the path is empty. There are no **Bypass** policies or path exceptions.
 5. You are using `https://<your-domain>`, not a `workers.dev` or preview URL (step 5).
-6. After fixing, reload the page. A secret change redeploys the Worker within seconds.
+6. If the reason is `unsupported alg "ML-DSA-44"`, the application signs its tokens with the
+   post-quantum option of Access, which Searchkeep does not support. Read the application with
+   `GET .../access/apps/<app-id>`, set `assertion_alg` to `RS256` on the returned object, and `PUT`
+   the whole object back.
+7. After fixing, reload the page. A secret change redeploys the Worker within seconds.
 
 ### `oauth_disabled`
 
